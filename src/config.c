@@ -73,7 +73,7 @@ esp_err_t read_string_from_nvs_sized(const char* key, char* value, size_t value_
 }
 
 
-void save_int_to_nvs(const char* key, int32_t value) 
+esp_err_t save_int_to_nvs(const char* key, int32_t value) 
 {
     nvs_handle_t nvs_handle;
     esp_err_t err;
@@ -81,20 +81,24 @@ void save_int_to_nvs(const char* key, int32_t value)
     err = nvs_open("storage", NVS_READWRITE, &nvs_handle);
     if (err != ESP_OK) {
         printf("Errore nell'aprire NVS (%s)\n", esp_err_to_name(err));
-        return;
+        return err;
     }
 
     err = nvs_set_i32(nvs_handle, key, value);
     if (err != ESP_OK) {
         printf("Errore nel salvare la stringa (%s)\n", esp_err_to_name(err));
+        return err;
     }
 
     err = nvs_commit(nvs_handle);
     if (err != ESP_OK) {
         printf("Errore nel commit della stringa (%s)\n", esp_err_to_name(err));
+        return err;
     }
 
     nvs_close(nvs_handle);
+
+    return ESP_OK;
 }
 
 
@@ -117,8 +121,25 @@ esp_err_t read_int_from_nvs(const char* key, int32_t *value)
     }
 
     nvs_close(nvs_handle);
-
+    
     return ESP_OK;
 }
 
+
+esp_err_t read_bool_from_nvs(const char* key, bool *value) 
+{
+    int32_t int_value;
+    esp_err_t err = read_int_from_nvs(key, &int_value);
+    if (err != ESP_OK) {
+        return err;
+    }
+    *value = (int_value != 0);
+    return ESP_OK;
+}
+
+
+esp_err_t save_bool_to_nvs(const char* key, bool value) 
+{
+    return save_int_to_nvs(key, value ? 1 : 0);
+}
 

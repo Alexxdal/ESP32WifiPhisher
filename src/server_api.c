@@ -388,6 +388,7 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
 {
     char ssid[32] = {0};
     char password[64] = {0};
+    int32_t hidden_ssid = DEFAULT_WIFI_HIDDEN_SSID;
     int32_t channel = DEFAULT_WIFI_CHAN;
     wifi_phy_rate_t tx_rate = DEFAULT_WIFI_TX_RATE;
 
@@ -408,6 +409,10 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
     {
         tx_rate = DEFAULT_WIFI_TX_RATE;
     }
+    if( read_int_from_nvs(WIFI_HIDDEN_SSID_KEY, &hidden_ssid) != ESP_OK )
+    {
+        hidden_ssid = DEFAULT_WIFI_HIDDEN_SSID;
+    }
 
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "req_id", req->req_id);
@@ -416,6 +421,7 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
     cJSON_AddStringToObject(root, "password", password);
     cJSON_AddNumberToObject(root, "channel", channel);
     cJSON_AddNumberToObject(root, "tx_rate", tx_rate);
+    cJSON_AddNumberToObject(root, "hidden_ssid", hidden_ssid);
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
 
@@ -450,6 +456,7 @@ static esp_err_t api_admin_set_ap_settings(ws_frame_req_t *req)
     const cJSON *j_password = cJSON_GetObjectItemCaseSensitive(json, "password");
     const cJSON *j_channel = cJSON_GetObjectItemCaseSensitive(json, "channel");
     const cJSON *j_tx_rate = cJSON_GetObjectItemCaseSensitive(json, "tx_rate");
+    const cJSON *j_hidden_ssid = cJSON_GetObjectItemCaseSensitive(json, "hidden_ssid");
 
     char ssid[32] = {0};
     char password[64] = {0};
@@ -477,10 +484,13 @@ static esp_err_t api_admin_set_ap_settings(ws_frame_req_t *req)
         save_string_to_nvs(WIFI_PASS_KEY, (const char *)password);
     }
     if (cJSON_IsNumber(j_channel)) {
-        save_int_to_nvs(WIFI_CHAN_KEY, j_channel->valueint);
+        save_int_to_nvs(WIFI_CHAN_KEY, cJSON_GetNumberValue(j_channel));
     }
     if (cJSON_IsNumber(j_tx_rate)) {
-        save_int_to_nvs(WIFI_TX_RATE_KEY, (int32_t)j_tx_rate->valueint);
+        save_int_to_nvs(WIFI_TX_RATE_KEY, (int32_t)cJSON_GetNumberValue(j_tx_rate));
+    }
+    if (cJSON_IsNumber(j_hidden_ssid)) {
+        save_int_to_nvs(WIFI_HIDDEN_SSID_KEY, (int32_t)cJSON_GetNumberValue(j_hidden_ssid));
     }
     cJSON_Delete(json);
 
@@ -610,10 +620,10 @@ static esp_err_t api_start_evil_twin(ws_frame_req_t *req)
     cJSON *j_scheme = cJSON_GetObjectItemCaseSensitive(json, "scheme");
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_rssi)) target_info.rssi = (int8_t)j_rssi->valueint;
-    if (cJSON_IsNumber(j_auth)) target_info.authmode = (wifi_auth_mode_t)j_auth->valueint;
-    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)j_scheme->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_rssi)) target_info.rssi = (int8_t)cJSON_GetNumberValue(j_rssi);
+    if (cJSON_IsNumber(j_auth)) target_info.authmode = (wifi_auth_mode_t)cJSON_GetNumberValue(j_auth);
+    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)cJSON_GetNumberValue(j_scheme);
 
     if (cJSON_IsString(j_bssid)) {
         sscanf(j_bssid->valuestring, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
@@ -769,7 +779,7 @@ static esp_err_t api_karma_scan(ws_frame_req_t *req)
     
     cJSON *j_act = cJSON_GetObjectItemCaseSensitive(json, "start_stop"); // 1 or 0
     if (cJSON_IsNumber(j_act)) {
-        if (j_act->valueint == 1) {
+        if (cJSON_GetNumberValue(j_act) == 1) {
             karma_attack_probes_scan_start();
             api_send_status_frame(req, "ok", "Karma Scan Started");
         } else {
@@ -839,8 +849,8 @@ static esp_err_t api_karma_set_target(ws_frame_req_t *req)
     cJSON *j_scheme = cJSON_GetObjectItemCaseSensitive(json, "scheme");
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)j_scheme->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)cJSON_GetNumberValue(j_scheme);
 
     cJSON_Delete(json);
 
@@ -874,8 +884,8 @@ static esp_err_t api_deauther_start(ws_frame_req_t *req)
     }
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_type)) attack_type = (deauther_attack_type_t)j_type->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_type)) attack_type = (deauther_attack_type_t)cJSON_GetNumberValue(j_type);
 
     if (cJSON_IsString(j_mode) && strcmp(j_mode->valuestring, "broadcast") == 0) {
         attack_mode = DEAUTHER_TARGET_ALL;
@@ -924,9 +934,9 @@ static esp_err_t api_start_raw_sniffer(ws_frame_req_t *req)
         cJSON *j_type = cJSON_GetObjectItem(json, "type");
         cJSON *j_sub = cJSON_GetObjectItem(json, "subtype");
 
-        if(j_chan) channel = j_chan->valueint;
+        if(j_chan) channel = cJSON_GetNumberValue(j_chan);
         if(j_hop) hopping = cJSON_IsTrue(j_hop);
-        if(j_type) type = j_type->valueint;
+        if(j_type) type = cJSON_GetNumberValue(j_type);
         
         // Usa valuedouble per sicurezza con numeri grandi (0xFFFFFFFF) in JSON
         if(j_sub) subtype = (uint32_t)j_sub->valuedouble; 
@@ -1456,7 +1466,7 @@ static void merge_discovery_results(cJSON *hosts, cJSON *extra, const char *sour
 
             if (existing != NULL) {
                 cJSON *j_prio = cJSON_GetObjectItemCaseSensitive(existing, "priority");
-                int existing_priority = cJSON_IsNumber(j_prio) ? j_prio->valueint : 0;
+                int existing_priority = cJSON_IsNumber(j_prio) ? cJSON_GetNumberValue(j_prio) : 0;
                 if (priority > existing_priority) {
                     cJSON *j_type = cJSON_GetObjectItemCaseSensitive(existing, "type");
                     if (cJSON_IsString(j_type)) cJSON_SetValuestring(j_type, type_label);
@@ -1485,7 +1495,7 @@ static void merge_discovery_results(cJSON *hosts, cJSON *extra, const char *sour
             cJSON *j_service = cJSON_GetObjectItemCaseSensitive(item, "service");
             cJSON_AddStringToObject(svc_obj, "type", cJSON_IsString(j_service) ? j_service->valuestring : "N/A");
             cJSON *j_port = cJSON_GetObjectItemCaseSensitive(item, "port");
-            cJSON_AddNumberToObject(svc_obj, "port", cJSON_IsNumber(j_port) ? j_port->valueint : 0);
+            cJSON_AddNumberToObject(svc_obj, "port", cJSON_IsNumber(j_port) ? cJSON_GetNumberValue(j_port) : 0);
             cJSON *j_instance = cJSON_GetObjectItemCaseSensitive(item, "instance_name");
             cJSON_AddStringToObject(svc_obj, "name", cJSON_IsString(j_instance) ? j_instance->valuestring : "N/A");
             cJSON_AddItemToArray(services, svc_obj);
@@ -1636,8 +1646,8 @@ static esp_err_t api_start_port_scan_single(ws_frame_req_t *req)
 
     char ip_str[32];
     strlcpy(ip_str, j_ip->valuestring, sizeof(ip_str));
-    uint16_t port = (uint16_t)j_port->valueint;
-    port_scan_method_t method = (port_scan_method_t)j_method->valueint;
+    uint16_t port = (uint16_t)cJSON_GetNumberValue(j_port);
+    port_scan_method_t method = (port_scan_method_t)cJSON_GetNumberValue(j_method);
     cJSON_Delete(json);
 
     ip4_addr_t target_ip;
@@ -1799,7 +1809,7 @@ static esp_err_t api_start_ble_spam(ws_frame_req_t *req)
 
     cJSON *j_type = cJSON_GetObjectItemCaseSensitive(json, "type");
     if (cJSON_IsNumber(j_type)) {
-        spam_type = (ble_spam_type_t)j_type->valueint;
+        spam_type = (ble_spam_type_t)cJSON_GetNumberValue(j_type);
     }
     cJSON_Delete(json);
 
@@ -1975,12 +1985,12 @@ void http_api_parse(ws_frame_req_t *req)
 
     cJSON *jid = cJSON_GetObjectItemCaseSensitive(root, "req_id");
     if (cJSON_IsNumber(jid)) {
-        req->req_id = jid->valueint; 
+        req->req_id = cJSON_GetNumberValue(jid); 
     } else {
         req->req_id = 0;
     }
 
-    int cmd = jcmd->valueint;
+    int cmd = cJSON_GetNumberValue(jcmd);
     bool handled = false;
     for (size_t i = 0; i < sizeof(api_cmd_list) / sizeof(api_cmd_t); i++) {
         if (api_cmd_list[i].cmd == cmd) {

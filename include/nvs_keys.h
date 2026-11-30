@@ -28,6 +28,13 @@
 
 
 /**
+ * @brief Key for storage on wifi hidden ssid
+ * 
+ */
+#define WIFI_HIDDEN_SSID_KEY    "wifi_hide_ssid"
+
+
+/**
  * @brief Key for storage on wifi last connected ssid
  */
 #define WIFI_CONNECTION_LAST_SSID_KEY "wifi_last_ssid"

@@ -1468,8 +1468,16 @@
             <h2 data-i18n="configuration_title">Configuration</h2>
             <div class="card">
                 <form id="hotspot-form" onsubmit="handleSettings(event)">
-                    <label data-i18n="mgmt_ap_ssid">Management AP SSID</label>
-                    <input type="text" id="ssid" name="ssid">
+                    <div>
+                        <label data-i18n="mgmt_ap_ssid">Management AP SSID</label>
+                        <div style="display:flex; gap:10px; align-items:center;">
+                            <input type="text" id="ssid" name="ssid">
+                            <div style="display:flex; align-items:center; gap:5px; background:#121212; padding:8px; border:1px solid #444; border-radius:4px; height: 42px; box-sizing: border-box;">
+                                <input type="checkbox" id="hidden_ssid" name="hidden_ssid" style="width:auto; margin:0;">
+                                <span style="font-size:0.8rem; color:#aaa; font-weight:bold;" data-i18n="hidden_ssid">Hide SSID</span>
+                            </div>
+                        </div>
+                    </div>
                     <label data-i18n="password">Password</label>
                     <input type="text" id="password" name="password">
                     <label data-i18n="channel">Channel</label>
@@ -2330,6 +2338,12 @@
                 document.getElementById('password').value = data.password || '';
                 document.getElementById('channel').value = data.channel || 1;
                 document.getElementById('tx_rate').value = data.tx_rate !== undefined ? data.tx_rate : 15;
+                document.getElementById('hidden_ssid').checked = data.hidden_ssid || 0;
+                if (data.hidden_ssid) {
+                    document.getElementById('ssid').disabled = true;
+                } else {
+                    document.getElementById('ssid').disabled = false;
+                }
             } catch (err) { log("Error loading settings", "error"); }
         }
 
@@ -2339,10 +2353,10 @@
             const password = document.getElementById('password').value;
             const channel = parseInt(document.getElementById('channel').value);
             const tx_rate = parseInt(document.getElementById('tx_rate').value);
-
+            const hidden_ssid = document.getElementById('hidden_ssid').checked ? 1 : 0;
             try {
                 showToast("Saving...");
-                const res = await sendCommand(CMD.SET_AP_SETTINGS, { ssid, password, channel, tx_rate });
+                const res = await sendCommand(CMD.SET_AP_SETTINGS, { ssid, password, channel, tx_rate, hidden_ssid });
                 if(res.status === "ok") { showToast("Settings Saved!"); }
             } catch (err) { showToast("Error saving settings"); }
         }

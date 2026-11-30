@@ -346,6 +346,7 @@ void wifi_start_softap(void)
         .ap = {
             .ssid = DEFAULT_WIFI_SSID,
             .password = DEFAULT_WIFI_PASS,
+            .ssid_hidden = DEFAULT_WIFI_HIDDEN_SSID,
             .ssid_len = strlen(DEFAULT_WIFI_SSID),
             .channel = DEFAULT_WIFI_CHAN,
             .authmode = DEFAULT_WIFI_AUTH,
@@ -369,35 +370,49 @@ void wifi_start_softap(void)
     {
         strcpy((char *)&wifi_config.ap.password, DEFAULT_WIFI_PASS);
     }
-    if(read_int_from_nvs(WIFI_CHAN_KEY, (int32_t *)&wifi_config.ap.channel) != ESP_OK )
-    {
+    
+    int32_t nvs_val = 0;
+
+    if (read_int_from_nvs(WIFI_CHAN_KEY, &nvs_val) == ESP_OK) {
+        wifi_config.ap.channel = (uint8_t)nvs_val;
+    } else {
         wifi_config.ap.channel = DEFAULT_WIFI_CHAN;
     }
+
+    if (read_int_from_nvs(WIFI_HIDDEN_SSID_KEY, &nvs_val) == ESP_OK) {
+        wifi_config.ap.ssid_hidden = nvs_val ? 1 : 0;
+    } else {
+        wifi_config.ap.ssid_hidden = DEFAULT_WIFI_HIDDEN_SSID;
+    }
+
     wifi_config.ap.authmode = DEFAULT_WIFI_AUTH;
 
     esp_err_t cfg_err = esp_wifi_set_config(WIFI_IF_AP, &wifi_config);
     if (cfg_err != ESP_OK) {
         ESP_LOGE(TAG, "esp_wifi_set_config failed (%s), retrying with defaults", esp_err_to_name(cfg_err));
-        strcpy((char *)&wifi_config.ap.ssid, DEFAULT_WIFI_SSID);
+        strcpy((char *)wifi_config.ap.ssid, DEFAULT_WIFI_SSID);
         wifi_config.ap.ssid_len = strlen(DEFAULT_WIFI_SSID);
-        strcpy((char *)&wifi_config.ap.password, DEFAULT_WIFI_PASS);
+        strcpy((char *)wifi_config.ap.password, DEFAULT_WIFI_PASS);
         wifi_config.ap.channel = DEFAULT_WIFI_CHAN;
+        wifi_config.ap.ssid_hidden = DEFAULT_WIFI_HIDDEN_SSID;
+        wifi_config.ap.max_connection = DEFAULT_WIFI_MAX_CONN;
+        wifi_config.ap.beacon_interval = 100;
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
     }
-    
+
     /* Force only 11b and 11g for max stability */
-    #if CONFIG_SOC_WIFI_SUPPORT_5G
+#if CONFIG_SOC_WIFI_SUPPORT_5G
     wifi_protocols_t protos = {
         .ghz_2g = WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G,
         .ghz_5g = WIFI_PROTOCOL_11A
     };
     esp_err_t err_prot = esp_wifi_set_protocols(WIFI_IF_AP, &protos);
-    if(err_prot != ESP_OK) {
+    if (err_prot != ESP_OK) {
         ESP_LOGE(TAG, "Failed to set AP protocols (dual-band API): %s", esp_err_to_name(err_prot));
     }
 #else
     esp_err_t err_prot = esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
-    if(err_prot != ESP_OK) {
+    if (err_prot != ESP_OK) {
         ESP_LOGE(TAG, "Failed to set AP protocol (single-band API): %s", esp_err_to_name(err_prot));
     }
 #endif
