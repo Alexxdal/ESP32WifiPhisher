@@ -1266,7 +1266,9 @@ static esp_err_t api_download_handshake(ws_frame_req_t *req)
             cmd.hd = req->hd; cmd.fd = req->fd;
             cmd.payload = json_resp; cmd.len = strlen(json_resp);
             cmd.need_free = true;
-            ws_send_command_to_queue(&cmd);
+            if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+                cJSON_free(json_resp);
+            }
         }
     }
     free(pcap);
