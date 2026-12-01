@@ -5,7 +5,9 @@
 [![Framework](https://img.shields.io/badge/framework-ESP--IDF-red)](https://docs.espressif.com/projects/esp-idf/)
 [![Build](https://img.shields.io/badge/build-PlatformIO-orange)](https://platformio.org/)
 
-WifiPhisher for ESP32 is a custom implementation of a phishing tool designed for the ESP32 family of microcontrollers. It performs Evil Twin attacks, Karma attacks, and Wi-Fi 6 deauthentication techniques, allowing security researchers to test the resilience of Wi-Fi networks and run controlled social-engineering phishing scenarios. The project is built with **PlatformIO** on top of the **ESP-IDF framework**.
+**ESP32WifiPhisher** turns an ESP32 into a headless WiFi, BLE, and network penetration-testing platform, driven entirely from a browser-based web UI. Beyond classic phishing (Evil Twin and Karma attacks with multiple captive-portal scenarios), it provides live packet sniffing, airodump-style reconnaissance, a 15-mode deauthentication/DoS arsenal (from legacy deauth to WPA3 SAE flooding, PMF/802.11w downgrade, and CSA spoofing), WPA handshake and PMKID capture with PCAP export, BLE scanning and advertisement spam, subnet host discovery, and a built-in port scanner — letting security researchers assess the resilience of Wi-Fi networks and connected devices in authorized engagements.
+
+It runs across the ESP32 family (ESP32/S2/S3/C3/C5/C6 and the M5 Cardputer), supports 2.4 GHz and 5 GHz operation, an optional USB Wi-Fi dongle, and a multilingual interface. The project is built with **PlatformIO** on top of the **ESP-IDF framework**, and can be installed in seconds from the browser-based web flasher.
 
 > **Legal notice:** this tool is intended strictly for educational purposes and authorized security testing. See the [Disclaimer](#disclaimer) section before use.
 
