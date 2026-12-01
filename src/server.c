@@ -390,6 +390,7 @@ void http_server_start(void)
 	config.max_resp_headers = 16;
 	config.recv_wait_timeout = 10;
 	config.send_wait_timeout = 10;
+	config.task_priority = 5;
 	config.lru_purge_enable = true;
 	config.max_uri_handlers = 15;
 
