@@ -51,4 +51,11 @@ struct libwifi_auth {
     struct libwifi_tagged_parameters tags;
 } __attribute__((packed));
 
+struct libwifi_parsed_auth {
+    int ordered;
+    union libwifi_mgmt_frame_header frame_header;
+    struct libwifi_auth_fixed_parameters fixed_parameters;
+    struct libwifi_tagged_parameters tags;
+} __attribute__((packed));
+
 #endif /* LIBWIFI_CORE_AUTH_H */

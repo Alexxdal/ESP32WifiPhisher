@@ -122,7 +122,9 @@ size_t libwifi_dump_beacon(struct libwifi_beacon *beacon, unsigned char *buf, si
     memcpy(buf + offset, &beacon->fixed_parameters, sizeof(struct libwifi_beacon_fixed_parameters));
     offset += sizeof(struct libwifi_beacon_fixed_parameters);
 
-    memcpy(buf + offset, beacon->tags.parameters, beacon->tags.length);
+    if (beacon->tags.length != 0) {
+        memcpy(buf + offset, beacon->tags.parameters, beacon->tags.length);
+    }
     offset += beacon->tags.length;
 
     return beacon_len;

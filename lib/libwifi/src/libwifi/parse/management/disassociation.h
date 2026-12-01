@@ -22,4 +22,6 @@
 
 int libwifi_parse_disassoc(struct libwifi_parsed_disassoc *disassoc, struct libwifi_frame *frame);
 
+void libwifi_free_parsed_disassoc(struct libwifi_parsed_disassoc *disassoc);
+
 #endif /* LIBWIFI_PARSE_DISASSOC_H */

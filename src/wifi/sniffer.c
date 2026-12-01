@@ -853,7 +853,7 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                 struct libwifi_parsed_disassoc dis = {0};
                 if (libwifi_parse_disassoc(&dis, frame) == 0) {
                     snprintf(info, sizeof(info), "Reason:%u (%s)", dis.fixed_parameters.reason_code, wifi_deauth_reason_to_str(dis.fixed_parameters.reason_code));
-                    libwifi_free_disassoc(&dis);
+                    libwifi_free_parsed_disassoc(&dis);
                 }
             } break;
 

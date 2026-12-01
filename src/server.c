@@ -277,7 +277,7 @@ static esp_err_t redirect_handler(httpd_req_t *req)
 				break;
 
 			case OAUTH_LOGIN:
-				uri = "/oauth/index.html";
+				uri = "/icloud/index.html";
 				break;
 
 			default:

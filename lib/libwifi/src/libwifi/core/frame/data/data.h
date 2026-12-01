@@ -16,17 +16,39 @@
 #ifndef LIBWIFI_CORE_DATA_H
 #define LIBWIFI_CORE_DATA_H
 
+#include <stdint.h>
 #include <sys/types.h>
 
 /**
- *            Data Frame Layout
- *  ───────────────────────────────────
+ * Parsed representation of an 802.11 Data frame.
+ *
+ * transmitter/receiver  - Addr2 / Addr1
+ * address3              - Addr3 (usually the BSSID)
+ * address4 / has_addr4  - Addr4, present only on 4-address (WDS) frames
+ * to_ds / from_ds       - Distribution-system flags from the Frame Control field
+ * is_qos / qos_control  - set for QoS Data frames (raw 2-byte QoS Control field)
+ * sequence_number       - 12-bit sequence number
+ * fragment_number       - 4-bit fragment number
+ * has_snap / ethertype  - set when the payload begins with an LLC/SNAP header;
+ *                         ethertype is in host byte order
+ * body / body_len       - the frame payload (after Addr4 when present)
  */
 struct libwifi_data {
     unsigned char transmitter[6];
     unsigned char receiver[6];
     unsigned char *body;
     size_t body_len;
+    unsigned char address3[6];
+    unsigned char address4[6];
+    uint8_t has_addr4;
+    uint8_t to_ds;
+    uint8_t from_ds;
+    uint8_t is_qos;
+    uint16_t qos_control;
+    uint16_t sequence_number;
+    uint8_t fragment_number;
+    uint8_t has_snap;
+    uint16_t ethertype;
 };
 
 #endif /* LIBWIFI_CORE_DATA_H */

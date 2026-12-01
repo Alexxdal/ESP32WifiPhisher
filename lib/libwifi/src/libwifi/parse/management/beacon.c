@@ -75,15 +75,22 @@ int libwifi_parse_beacon(struct libwifi_bss *bss, struct libwifi_frame *frame) {
     bss->tags.length = (frame->len - (frame->header_len + sizeof(struct libwifi_beacon_fixed_parameters)));
     const unsigned char *tagged_params = frame->body + sizeof(struct libwifi_beacon_fixed_parameters);
     bss->tags.parameters = malloc(bss->tags.length);
+    if (bss->tags.parameters == NULL) {
+        return -ENOMEM;
+    }
     memcpy(bss->tags.parameters, tagged_params, bss->tags.length);
 
     // Iterate through common BSS tagged parameters (WPA, RSN, etc)
     struct libwifi_tag_iterator it;
     memset(&it, 0, sizeof(struct libwifi_tag_iterator));
     if (libwifi_tag_iterator_init(&it, bss->tags.parameters, bss->tags.length) != 0) {
+        free(bss->tags.parameters);
+        bss->tags.parameters = NULL;
         return -EINVAL;
     }
     if (libwifi_bss_tag_parser(bss, &it) != 0) {
+        free(bss->tags.parameters);
+        bss->tags.parameters = NULL;
         return -EINVAL;
     };
 

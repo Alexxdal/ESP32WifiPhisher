@@ -67,7 +67,9 @@ size_t libwifi_dump_disassoc(struct libwifi_disassoc *disassoc, unsigned char *b
     memcpy(buf + offset, &disassoc->fixed_parameters, sizeof(struct libwifi_disassoc_fixed_parameters));
     offset += sizeof(struct libwifi_disassoc_fixed_parameters);
 
-    memcpy(buf + offset, disassoc->tags.parameters, disassoc->tags.length);
+    if (disassoc->tags.length != 0) {
+        memcpy(buf + offset, disassoc->tags.parameters, disassoc->tags.length);
+    }
     offset += disassoc->tags.length;
 
     return disassoc_len;

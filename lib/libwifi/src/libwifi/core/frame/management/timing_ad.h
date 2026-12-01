@@ -79,4 +79,11 @@ struct libwifi_timing_advert {
     struct libwifi_tagged_parameters tags;
 } __attribute__((packed));
 
+struct libwifi_parsed_timing_advert {
+    int ordered;
+    union libwifi_mgmt_frame_header frame_header;
+    struct libwifi_timing_advert_fixed_params fixed_parameters;
+    struct libwifi_tagged_parameters tags;
+} __attribute__((packed));
+
 #endif /* LIBWIFI_CORE_TIMINGAD_H */

@@ -54,6 +54,17 @@ struct libwifi_bss {
     struct libwifi_wpa_info wpa_info;
     struct libwifi_rsn_info rsn_info;
     struct libwifi_tagged_parameters tags;
+    uint8_t country_present;
+    char country[3];
+    uint8_t erp_present;
+    uint8_t erp_info;
+    uint8_t num_rates;
+    uint8_t rates[16];               /* raw rate bytes: bit7 = basic, bits0-6 = rate in 500 kbps units */
+    uint8_t ht_capabilities_present;
+    uint16_t ht_capability_info;     /* HT Capability Info (first 2 bytes of the HT Capabilities IE) */
+    uint8_t vht_capabilities_present;
+    uint32_t vht_capability_info;    /* VHT Capability Info (first 4 bytes of the VHT Capabilities IE) */
+    uint8_t he_capabilities_present;
 };
 
 /*

@@ -19,7 +19,7 @@
 #include <string.h>
 
 int libwifi_tag_iterator_init(struct libwifi_tag_iterator *it, const void *tags_start, size_t data_len) {
-    if (data_len <= 0) {
+    if (data_len < sizeof(struct libwifi_tag_header)) {
         return -EINVAL;
     }
 
@@ -27,6 +27,13 @@ int libwifi_tag_iterator_init(struct libwifi_tag_iterator *it, const void *tags_
     it->tag_data = (unsigned char *) tags_start + sizeof(struct libwifi_tag_header);
     it->_next_tag_header = (struct libwifi_tag_header *) (it->tag_data + it->tag_header->tag_len);
     it->_frame_end = (unsigned char *) (tags_start) + data_len - 1;
+
+    /* Validate that the first tag's declared length stays within the buffer.
+     * Subsequent tags are bounds-checked in libwifi_tag_iterator_next, but the
+     * first tag is consumed before next() is ever called. */
+    if ((size_t) sizeof(struct libwifi_tag_header) + it->tag_header->tag_len > data_len) {
+        return -EINVAL;
+    }
 
     return 0;
 }
@@ -42,7 +49,7 @@ int libwifi_tag_iterator_next(struct libwifi_tag_iterator *it) {
         return -1;
     }
 
-    unsigned long bytes_left = (char *) it->_frame_end - (char *) it->tag_header;
+    unsigned long bytes_left = (unsigned long) ((char *) it->_frame_end - (char *) it->tag_header);
     if (it->tag_header->tag_len >= bytes_left) {
         return -1;
     }

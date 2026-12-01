@@ -30,4 +30,9 @@ struct libwifi_atim {
     struct libwifi_mgmt_unordered_frame_header frame_header;
 };
 
+struct libwifi_parsed_atim {
+    int ordered;
+    union libwifi_mgmt_frame_header frame_header;
+} __attribute__((packed));
+
 #endif /* LIBWIFI_CORE_ATIM_H */
