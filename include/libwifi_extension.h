@@ -48,4 +48,11 @@ uint8_t *find_eapol_frame(uint8_t *buffer, uint16_t len, uint16_t *eapol_len);
  */
 bool libwifi_extract_csa_from_action_frame(const struct libwifi_frame *f, csa_event_t *out);
 
+
+/**
+ * @brief Get the PHY mode of a BSS
+ */
+const char *bss_phy_mode(const struct libwifi_bss *b);
+
+
 #endif /* _LIBWIFI_EXTENSION_H_ */

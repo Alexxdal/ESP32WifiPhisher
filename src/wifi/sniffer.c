@@ -773,8 +773,7 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
     if (type == TYPE_MANAGEMENT) {
         strcpy(type_str, "MGMT");
         switch(subtype) {
-            case SUBTYPE_ASSOC_REQ: 
-            {
+            case SUBTYPE_ASSOC_REQ: {
                 strcpy(subtype_str, "ASSOC_REQ");
                 struct libwifi_sta sta = {0};
                 if (libwifi_parse_assoc_req(&sta, frame) == 0) {
@@ -786,9 +785,12 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                     libwifi_free_sta(&sta);
                 }
             } break;
-            case SUBTYPE_ASSOC_RESP: strcpy(subtype_str, "ASSOC_RESP"); break;
-            case SUBTYPE_REASSOC_REQ: 
-            {
+
+            case SUBTYPE_ASSOC_RESP: {
+                strcpy(subtype_str, "ASSOC_RESP"); 
+            } break;
+
+            case SUBTYPE_REASSOC_REQ: {
                 strcpy(subtype_str, "REASSOC_REQ");
                 struct libwifi_sta sta = {0};
                 if (libwifi_parse_reassoc_req(&sta, frame) == 0) {
@@ -800,7 +802,11 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                     libwifi_free_sta(&sta);
                 }
             } break;
-            case SUBTYPE_REASSOC_RESP: strcpy(subtype_str, "REASSOC_RESP"); break;
+
+            case SUBTYPE_REASSOC_RESP: {
+                strcpy(subtype_str, "REASSOC_RESP"); 
+            } break;
+
             case SUBTYPE_PROBE_REQ: {
                 strcpy(subtype_str, "PROBE_REQ");
                 struct libwifi_sta sta = {0};
@@ -819,35 +825,51 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                 struct libwifi_bss bss = {0};
                 if (libwifi_parse_probe_resp(&bss, frame) == 0) {
                     libwifi_get_security_type_s(&bss, sec, sizeof(sec));
+                    char cc[4] = "";
+                    if (bss.country_present) snprintf(cc, sizeof(cc), "%.2s", bss.country);
                     snprintf(info, sizeof(info),
-                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s",
+                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s | 11%s%s%s",
                             bss.ssid,
                             bss.hidden ? " (hidden)" : "",
                             bss.channel,
                             sec,
-                            bss.wps ? "yes" : "no");
+                            bss.wps ? "yes" : "no",
+                            bss_phy_mode(&bss),
+                            bss.country_present ? " | " : "",
+                            cc);
                     libwifi_free_bss(&bss);
                 }
             } break;
 
-            case SUBTYPE_TIME_ADV: strcpy(subtype_str, "TIME_ADV"); break;
+            case SUBTYPE_TIME_ADV: {
+                strcpy(subtype_str, "TIME_ADV"); 
+            } break;
+
             case SUBTYPE_BEACON: {
                 strcpy(subtype_str, "BEACON");
                 struct libwifi_bss bss = {0};
                 if (libwifi_parse_beacon(&bss, frame) == 0) {
                     libwifi_get_security_type_s(&bss, sec, sizeof(sec));
+                    char cc[4] = "";
+                    if (bss.country_present) snprintf(cc, sizeof(cc), "%.2s", bss.country);
                     snprintf(info, sizeof(info),
-                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s",
+                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s | 11%s%s%s",
                             bss.ssid,
                             bss.hidden ? " (hidden)" : "",
                             bss.channel,
                             sec,
-                            bss.wps ? "yes" : "no");
+                            bss.wps ? "yes" : "no",
+                            bss_phy_mode(&bss),
+                            bss.country_present ? " | " : "",
+                            cc);
                     libwifi_free_bss(&bss);
                 }
             } break;
 
-            case SUBTYPE_ATIM: strcpy(subtype_str, "ATIM"); break;
+            case SUBTYPE_ATIM: {
+                strcpy(subtype_str, "ATIM"); 
+            } break;
+
             case SUBTYPE_DISASSOC: {
                 strcpy(subtype_str, "DISASSOC");
                 struct libwifi_parsed_disassoc dis = {0};
@@ -857,7 +879,26 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                 }
             } break;
 
-            case SUBTYPE_AUTH: strcpy(subtype_str, "AUTH"); break;
+            case SUBTYPE_AUTH: {
+                strcpy(subtype_str, "AUTH");
+                struct libwifi_parsed_auth auth = {0};
+                if (libwifi_parse_auth(&auth, frame) == 0) {
+                    const char *algo;
+                    switch (auth.fixed_parameters.algorithm_number) {
+                        case 0:  algo = "Open";   break;
+                        case 1:  algo = "Shared"; break;
+                        case 2:  algo = "FT";     break;
+                        case 3:  algo = "SAE";    break;
+                        default: algo = "?";      break;
+                    }
+                    snprintf(info, sizeof(info), "%s | Seq:%u | Status:%u",
+                            algo,
+                            auth.fixed_parameters.transaction_sequence,
+                            auth.fixed_parameters.status_code);
+                    libwifi_free_parsed_auth(&auth);
+                }
+            } break;
+
             case SUBTYPE_DEAUTH: {
                 strcpy(subtype_str, "DEAUTH");
                 struct libwifi_parsed_deauth de = {0};
@@ -869,17 +910,21 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
 
             case SUBTYPE_ACTION: {
                 strcpy(subtype_str, "ACTION");
-                size_t body_len = frame->len - frame->header_len;
-                if (body_len >= 2) {
-                    uint8_t category = frame->body[0];
-                    uint8_t action_code = frame->body[1];
-                    snprintf(info, sizeof(info), "Category:%u | Act:%u", category, action_code);
+                csa_event_t csa;
+                if (libwifi_extract_csa_from_action_frame(frame, &csa)) {
+                    snprintf(info, sizeof(info), "CSA%s -> Ch:%u (count:%u)",
+                            csa.extended ? "/ECSA" : "", csa.new_channel, csa.count);
+                } else if ((frame->len - frame->header_len) >= 2) {
+                    snprintf(info, sizeof(info), "Category:%u | Act:%u", frame->body[0], frame->body[1]);
                 } else {
                     snprintf(info, sizeof(info), "Malformed ACTION");
                 }
             } break;
 
-            case SUBTYPE_ACTION_NOACK: strcpy(subtype_str, "ACTION_NOACK"); break;
+            case SUBTYPE_ACTION_NOACK: {
+                strcpy(subtype_str, "ACTION_NOACK");
+            } break;
+
             default: snprintf(subtype_str, sizeof(subtype_str), "MGMT_%d", subtype); break;
         }
     } else if (type == TYPE_CONTROL) {
@@ -904,7 +949,6 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
     } else if (type == TYPE_DATA) {
         strcpy(type_str, "DATA");
         struct libwifi_wpa_auth_data wpa_data = {0};
-        // Check Handshake EAPOL (che è un Data subtype 0 o 8 solitamente)
         if (libwifi_get_wpa_data(frame, &wpa_data) == 0) {
             const char *handshake_message = libwifi_get_wpa_message_string(frame);
             strcpy(type_str, "EAPOL");
@@ -912,16 +956,39 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
             libwifi_free_wpa_data(&wpa_data);
         } else {
             switch(subtype) {
-                case 0: strcpy(subtype_str, "DATA"); break;
-                case 4: strcpy(subtype_str, "DATA_NULL"); break;
-                case 8: strcpy(subtype_str, "QOS_DATA"); break;
-                case 9: strcpy(subtype_str, "QOS_DATA_CF_ACK"); break;
-                case 10: strcpy(subtype_str, "QOS_DATA_CF_POLL"); break;
-                case 11: strcpy(subtype_str, "QOS_DATA_CF_ACK+POLL"); break;
-                case 12: strcpy(subtype_str, "QOS_NULL"); break;
-                case 14: strcpy(subtype_str, "QOS_CF_POLL"); break;
-                case 15: strcpy(subtype_str, "QOS_CF_ACK+POLL"); break;
+                case SUBTYPE_DATA:                        strcpy(subtype_str, "DATA"); break;
+                case SUBTYPE_DATA_NULL:                   strcpy(subtype_str, "DATA_NULL"); break;
+                case SUBTYPE_DATA_QOS_DATA:               strcpy(subtype_str, "QOS_DATA"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_ACK:        strcpy(subtype_str, "QOS_DATA_CF_ACK"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_POLL:       strcpy(subtype_str, "QOS_DATA_CF_POLL"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_ACK_CF_POLL: strcpy(subtype_str, "QOS_DATA_CF_ACK+POLL"); break;
+                case SUBTYPE_DATA_QOS_NULL:               strcpy(subtype_str, "QOS_NULL"); break;
+                case SUBTYPE_DATA_QOS_CF_POLL:            strcpy(subtype_str, "QOS_CF_POLL"); break;
+                case SUBTYPE_DATA_QOS_CF_ACK_CF_POLL:     strcpy(subtype_str, "QOS_CF_ACK+POLL"); break;
                 default: snprintf(subtype_str, sizeof(subtype_str), "DATA_%d", subtype); break;
+            }
+
+            struct libwifi_data data = {0};
+            if (libwifi_parse_data(&data, frame) == 0) {
+                const char *dir = (data.to_ds && data.from_ds) ? "WDS"
+                                : data.to_ds   ? "STA->DS"
+                                : data.from_ds ? "DS->STA"
+                                : "IBSS";
+                if (data.has_snap) {
+                    const char *l3;
+                    switch (data.ethertype) {
+                        case 0x0800: l3 = "IPv4";  break;
+                        case 0x86DD: l3 = "IPv6";  break;
+                        case 0x0806: l3 = "ARP";   break;
+                        case 0x888E: l3 = "EAPOL"; break;
+                        default:     l3 = "?";     break;
+                    }
+                    snprintf(info, sizeof(info), "%s | %s (0x%04X)%s",
+                            dir, l3, data.ethertype, data.is_qos ? " | QoS" : "");
+                } else {
+                    snprintf(info, sizeof(info), "%s%s", dir, data.is_qos ? " | QoS" : "");
+                }
+                libwifi_free_data(&data);
             }
         }
     }
