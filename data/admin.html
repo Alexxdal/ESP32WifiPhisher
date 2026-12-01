@@ -1913,9 +1913,13 @@
                 if (statusInterval) clearInterval(statusInterval);
                 if (reconPollingInterval) clearInterval(reconPollingInterval);
                 document.querySelector('.top-bar').style.borderBottom = "1px solid var(--border)";
-                statusInterval = setInterval(requestSystemStatus, 2000);
+                statusInterval = setInterval(() => {
+                    if (document.hidden) return;
+                    requestSystemStatus();
+                }, 5000);
                 // Alternate polling
                 reconPollingInterval = setInterval(() => {
+                    if (document.hidden) return;
                     fetchReconDataAp();
                     setTimeout(fetchReconDataCli, 2000);
                 }, 5000);
@@ -1976,9 +1980,9 @@
                 setTimeout(() => {
                     if (pendingRequests.has(id)) {
                         pendingRequests.delete(id);
-                        reject("Timeout waiting for ESP32");
+                        reject("no reply from the ESP32 (frame lost, command may still have run)");
                     }
-                }, 30000); 
+                }, 12000); 
             });
         }
 
@@ -2363,6 +2367,11 @@
 
         function selectTarget(ssid, bssid, channel, signal, authmode) {
             currentTarget = { ssid, bssid, channel, signal, authmode };
+            const sniffChan = document.getElementById('sniff-chan');
+            if (sniffChan && !sniffChan.disabled && channel) {
+                sniffChan.value = String(channel);
+                log(`Capture channel aligned to CH ${channel}`, "info");
+            }
             document.getElementById('current-target-ssid').innerText = ssid;
             document.getElementById('current-target-bssid').innerText = bssid;
             document.getElementById('home-ssid').innerText = ssid;

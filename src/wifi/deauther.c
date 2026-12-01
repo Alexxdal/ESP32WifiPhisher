@@ -380,9 +380,9 @@ esp_err_t deauther_start(const target_info_t *deauth_target, deauther_attack_typ
         return ESP_ERR_INVALID_STATE;
     }
 
-    if( deauther_task_handle != NULL ) {   
-        ESP_LOGE(TAG, "Deauther task already started.");
-        return ESP_ERR_INVALID_STATE;
+    if( deauther_task_handle != NULL ) {
+        ESP_LOGW(TAG, "Deauth task already running, restarting with the new target.");
+        deauther_stop();
     }
 
     bool broadcast_target = isMacBroadcast(deauth_target->bssid);
@@ -402,6 +402,10 @@ esp_err_t deauther_start(const target_info_t *deauth_target, deauther_attack_typ
 
     if (deauther_evt == NULL) {
         deauther_evt = xEventGroupCreate();
+        if (deauther_evt == NULL) {
+            ESP_LOGE(TAG, "Failed to create event group for deauther task.");
+            return ESP_ERR_NO_MEM;
+        }
     }
     xEventGroupClearBits(deauther_evt, DEAUTHER_EXIT_BIT);
 
@@ -414,7 +418,10 @@ esp_err_t deauther_start(const target_info_t *deauth_target, deauther_attack_typ
         wifi_switch_ap_channel_csa(deauth_target->channel);
     }
 
-    task_manager_create_task(deauther_task, "deauther_task", 4096, NULL, DEAUTHER_TASK_PRIO, &deauther_task_handle);
+    if(task_manager_create_task(deauther_task, "deauther_task", 4096, NULL, DEAUTHER_TASK_PRIO, &deauther_task_handle) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to create deauther task.");
+        return ESP_ERR_NO_MEM;
+    }
     ESP_LOGI(TAG, "Deauth Attack Started.");
 
     return ESP_OK;
