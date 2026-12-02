@@ -51,9 +51,16 @@
  */
 #define ADMIN_PATH_KEY  "admin_path"
 
+
 /**
  * @brief Access PIN for the admin dashboard
  */
 #define ADMIN_PIN_KEY   "admin_pin"
+
+
+/**
+ * @brief Key for storage on whitelist data
+ */
+#define WHITELIST_NVS_KEY "wl_data"
 
 #endif

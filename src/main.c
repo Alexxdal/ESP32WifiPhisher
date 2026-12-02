@@ -15,6 +15,7 @@
 #include "ble_sniffer.h"
 #include "cjson_pool.h"
 #include "displayMng.h"
+#include "whitelist.h"
 
 #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
     #include "esp_wifi_usb.h"
@@ -77,6 +78,12 @@ void app_main()
     }
     ESP_ERROR_CHECK(ret);
 
+    /* Load whitelist from NVS */
+    if (whitelist_init_from_nvs() != ESP_OK) 
+    {
+        ESP_LOGE(TAG, "Failed to initialize whitelist from NVS");
+    }
+
 #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
     if(esp_wifi_usb_init(2000) == ESP_OK) {
         esp_wifi_usb_set_tx_power(50);
@@ -88,13 +95,13 @@ void app_main()
 #endif
 
     /* Init password manager */
-    if(password_manager_init())
+    if(password_manager_init() != ESP_OK)
     {
         fatal_error_handler();
     }
 
     /* Init wifi */
-    if(wifi_init())
+    if(wifi_init() != ESP_OK)
     {
         fatal_error_handler();
     }

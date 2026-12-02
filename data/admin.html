@@ -648,6 +648,11 @@
             
             <div class="menu-category" data-i18n="system_cat">System</div>
 
+            <div class="menu-item" onclick="showView('view-whitelist', this)">
+                <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg> 
+                <span data-i18n="whitelist_menu">Whitelist</span>
+            </div>
+
             <div class="menu-item" onclick="showView('view-handshakes', this)">
                 <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg> 
                 <span data-i18n="captured_handshakes">Captured Handshake</span>
@@ -1436,6 +1441,59 @@
             </div>
         </div>
 
+        <!-- WHITELIST (FIXED + TEMP) -->
+        <div id="view-whitelist" class="view-container">
+            <h2>Whitelist Management</h2>
+            <div class="card">
+                <p style="font-size:0.85rem; color:#aaa; margin-top:0;">
+                    Manage protected targets. <strong>Fixed</strong> entries persist in NVS flash; <strong>Temp</strong> entries live in RAM until reboot.
+                </p>
+
+                <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+                    <select id="wl-scope" style="width:auto; min-width:145px;">
+                        <option value="fixed">FIXED (NVS)</option>
+                        <option value="temp">TEMP (RAM)</option>
+                    </select>
+                    <select id="wl-type" onchange="updateWhitelistPlaceholder()" style="width:auto; min-width:140px;">
+                        <option value="0">MAC / BSSID</option>
+                        <option value="1">SSID</option>
+                        <option value="2">HOSTNAME</option>
+                    </select>
+                    <input type="text" id="wl-value" placeholder="AA:BB:CC:DD:EE:FF" style="flex:2; min-width:200px;">
+                    <input type="text" id="wl-label" placeholder="Label (e.g. My Phone)" style="flex:1; min-width:150px;">
+                    <button type="button" onclick="addWhitelistFromTab()" style="margin:0;">+ ADD</button>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+                    <div style="font-size:0.75rem; color:#888;">
+                        Fixed: <strong id="wl-fixed-count" style="color:var(--accent);">0/10</strong> · 
+                        Temp: <strong id="wl-temp-count" style="color:#ffab40;">0/10</strong>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="secondary" onclick="clearWhitelistScope('temp')" style="padding:5px 10px; font-size:0.7rem; margin:0;">CLEAR TEMP</button>
+                        <button type="button" class="danger" onclick="clearWhitelistScope('fixed')" style="padding:5px 10px; font-size:0.7rem; margin:0;">CLEAR FIXED</button>
+                    </div>
+                </div>
+
+                <div style="border:1px solid #333; border-radius:4px; overflow-x:auto;">
+                    <table class="wifi-table" style="font-family:'Courier New', monospace; font-size:0.85rem;">
+                        <thead style="background:#181818;">
+                            <tr>
+                                <th style="width:125px;">Storage</th>
+                                <th style="width:95px;">Type</th>
+                                <th>Value</th>
+                                <th>Label</th>
+                                <th style="text-align:center; width:100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unified-wl-body">
+                            <tr><td colspan="5" style="text-align:center; padding:15px; color:#666;">No whitelist entries configured.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- HADNSHAKES -->
         <div id="view-handshakes" class="view-container">
             <h2 data-i18n="captured_handshakes">Captured Handshakes</h2>
@@ -1566,6 +1624,11 @@
             BLE_DEVICES_CLEAR: 29,
             START_BLE_SPAM: 30,
             STOP_BLE_SPAM: 31,
+            GET_SCANNED_AP: 32,
+            GET_WHITELIST: 33,
+            ADD_WHITELIST: 34,
+            REMOVE_WHITELIST: 35,
+            CLEAR_WHITELIST: 36,
         };
 
         // Stato globale
@@ -1710,6 +1773,7 @@
                 if (viewId === 'view-settings') loadApSettings();
                 if (viewId === 'view-passwords') fetchPasswords();
                 if (viewId === 'view-deauth') updateDeauthUI();
+                if (viewId === 'view-whitelist' || viewId === 'view-deauth') fetchWhitelist();
                 
                 // Se è Recon, aggiorna i dati ma non bloccare l'interfaccia
                 if (viewId === 'view-recon') {
@@ -1946,6 +2010,9 @@
                     fetchReconDataAp();
                     setTimeout(fetchReconDataCli, 5000);
                 }, 5000);
+
+                /* Load whitelist */
+                fetchWhitelist();
             };
 
             ws.onclose = () => {
@@ -3824,6 +3891,138 @@
             });
 
             document.getElementById('ble-device-count').innerText = visibleCount;
+        }
+
+        // ==========================================
+        // WHITELIST
+        // ==========================================
+        let fixedWhitelistData = [];
+        let tempWhitelistData = [];
+        const WL_TYPE_NAMES = { 0: 'MAC', 1: 'SSID', 2: 'HOST' };
+
+
+        function updateWhitelistPlaceholder(prefix = null) {
+            const typeEl = prefix ? document.getElementById(`${prefix}-wl-type`) : document.getElementById('wl-type');
+            const valInput = prefix ? document.getElementById(`${prefix}-wl-value`) : document.getElementById('wl-value');
+            if (!typeEl || !valInput) return;
+
+            const type = parseInt(typeEl.value);
+            if (type === 0) valInput.placeholder = "AA:BB:CC:DD:EE:FF";
+            else if (type === 1) valInput.placeholder = "Network SSID (exact match)";
+            else valInput.placeholder = "Device Hostname (e.g. iPhone-Marco)";
+        }
+
+        async function fetchWhitelist() {
+            try {
+                const res = await sendCommand(CMD.GET_WHITELIST);
+                fixedWhitelistData = Array.isArray(res.fixed) ? res.fixed : [];
+                tempWhitelistData = Array.isArray(res.temp) ? res.temp : [];
+                renderUnifiedWhitelistTable();
+                renderDeauthWhitelistChips();
+            } catch (e) {
+                console.warn("Error fetching whitelist:", e);
+            }
+        }
+
+        async function addWhitelistFromTab() {
+            const scope = document.getElementById('wl-scope').value;
+            const type = parseInt(document.getElementById('wl-type').value);
+            let value = document.getElementById('wl-value').value.trim();
+            const label = document.getElementById('wl-label').value.trim() || 'Device';
+
+            if (!value) { showToast("Insert a value!"); return; }
+            if (type === 0) {
+                value = value.toUpperCase();
+                if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(value)) {
+                    showToast("Invalid MAC format (AA:BB:CC:DD:EE:FF)");
+                    return;
+                }
+            }
+
+            try {
+                const res = await sendCommand(CMD.ADD_WHITELIST, { scope, type, value, label });
+                if (res.status === 'ok') {
+                    document.getElementById('wl-value').value = '';
+                    document.getElementById('wl-label').value = '';
+                    showToast(res.message || "Added!");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error adding entry");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function removeWhitelistItem(scope, type, value) {
+            try {
+                const res = await sendCommand(CMD.REMOVE_WHITELIST, { scope, type, value });
+                if (res.status === 'ok') {
+                    showToast("Entry removed");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error removing entry");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function clearWhitelistScope(scope) {
+            try {
+                const res = await sendCommand(CMD.CLEAR_WHITELIST, { scope });
+                if (res.status === 'ok') {
+                    showToast(res.message || "Whitelist cleared");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error clearing whitelist");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        function renderUnifiedWhitelistTable() {
+            const tbody = document.getElementById('unified-wl-body');
+            const fixedCnt = document.getElementById('wl-fixed-count');
+            const tempCnt = document.getElementById('wl-temp-count');
+
+            if (fixedCnt) fixedCnt.innerText = `${fixedWhitelistData.length}/10`;
+            if (tempCnt) tempCnt.innerText = `${tempWhitelistData.length}/10`;
+            if (!tbody) return;
+
+            const combined = [
+                ...fixedWhitelistData.map(item => ({ ...item, scope: 'fixed' })),
+                ...tempWhitelistData.map(item => ({ ...item, scope: 'temp' }))
+            ];
+
+            if (combined.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:15px; color:#666;">No whitelist entries configured.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = combined.map(item => {
+                const isTemp = item.scope === 'temp';
+                const scopeBadge = isTemp
+                    ? `<span style="background:rgba(255, 171, 64, 0.15); color:#ffab40; border:1px solid #ffab40; padding:2px 7px; border-radius:3px; font-size:0.7rem; font-weight:bold;">TEMP</span>`
+                    : `<span style="background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); padding:2px 7px; border-radius:3px; font-size:0.7rem; font-weight:bold;">FIXED</span>`;
+
+                const typeLabel = WL_TYPE_NAMES[item.type] || 'MAC';
+                const typeColor = item.type === 0 ? '#ccc' : (item.type === 1 ? '#00bcd4' : '#e040fb');
+                const safeVal = item.value.replace(/'/g, "\\'");
+
+                return `
+                    <tr style="${isTemp ? 'background: rgba(255, 171, 64, 0.03);' : ''}">
+                        <td>${scopeBadge}</td>
+                        <td><span style="border:1px solid ${typeColor}; color:${typeColor}; padding:2px 6px; border-radius:3px; font-size:0.7rem; font-weight:bold;">${typeLabel}</span></td>
+                        <td style="color:#fff; font-weight:bold;">${escapeHtml(item.value)}</td>
+                        <td style="color:#aaa;">${escapeHtml(item.label)}</td>
+                        <td style="text-align:center;">
+                            <button class="danger" style="padding:4px 10px; font-size:0.7rem; margin:0;" onclick="removeWhitelistItem('${item.scope}', ${item.type}, '${safeVal}')">DELETE</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         // ==========================================

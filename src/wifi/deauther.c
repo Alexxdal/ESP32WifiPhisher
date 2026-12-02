@@ -11,6 +11,7 @@
 #include "wifi_attacks.h"
 #include "wifiMng.h"
 #include "TaskManager.h"
+#include "whitelist.h"
 
 
 #define DEAUTHER_TASK_PRIO 5
@@ -51,7 +52,7 @@ static void execute_attack_on_target(const uint8_t *ap_bssid, const char *ap_ssi
         {
             if (clients->count > 0) {
                 for (int c = 0; c < clients->count; c++) {
-                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD) {
+                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD && whitelist_has_mac_bytes(clients->client[c].bssid) == false) {
                         if (!wifi_mng_is_client_responsive(clients->client[c].mac)) {
                             continue; 
                         }
@@ -72,7 +73,7 @@ static void execute_attack_on_target(const uint8_t *ap_bssid, const char *ap_ssi
         {
             if (clients->count > 0) {
                 for (int c = 0; c < clients->count; c++) {
-                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD) {
+                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD && whitelist_has_mac_bytes(clients->client[c].bssid) == false) {
                         if (!wifi_mng_is_client_responsive(clients->client[c].mac)) {
                             continue; 
                         }
@@ -93,7 +94,7 @@ static void execute_attack_on_target(const uint8_t *ap_bssid, const char *ap_ssi
         {
             if (clients->count > 0) {
                 for (int c = 0; c < clients->count; c++) {
-                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD) {
+                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD && whitelist_has_mac_bytes(clients->client[c].bssid) == false) {
                         if (!wifi_mng_is_client_responsive(clients->client[c].mac)) {
                             continue; 
                         }
@@ -174,7 +175,7 @@ static void execute_attack_on_target(const uint8_t *ap_bssid, const char *ap_ssi
             {
                 for (uint8_t c = 0; c < clients->count; c++) 
                 {
-                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD) 
+                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD && whitelist_has_mac_bytes(clients->client[c].bssid) == false) 
                     {
                         if (!wifi_mng_is_client_responsive(clients->client[c].mac)) {
                             continue; 
@@ -204,7 +205,7 @@ static void execute_attack_on_target(const uint8_t *ap_bssid, const char *ap_ssi
         {
             if (clients->count > 0) {
                 for (int c = 0; c < clients->count; c++) {
-                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD) {
+                    if (memcmp(clients->client[c].bssid, ap_bssid, 6) == 0 && clients->client[c].rssi >= CLIENT_RSSI_THRESHOLD && whitelist_has_mac_bytes(clients->client[c].bssid) == false) {
                         if (!wifi_mng_is_client_responsive(clients->client[c].mac)) {
                             continue; 
                         }
@@ -255,8 +256,8 @@ void deauther_send_frames(const target_info_t *target, deauther_attack_type_t at
 
             uint8_t ch = aps.ap[i].primary;
             int8_t rssi = aps.ap[i].rssi;
-            /* Skip if rssi is too low */
-            if(rssi < AP_RSSI_THRESHOLD) {
+            /* Skip if rssi is too low or if the SSID is in the whitelist or the MAC is in the whitelist */
+            if(rssi < AP_RSSI_THRESHOLD || whitelist_has_ssid((const char *)aps.ap[i].ssid) == true || whitelist_has_mac_bytes(aps.ap[i].bssid) == true) {
                 continue;
             }
 
@@ -292,8 +293,8 @@ void deauther_send_frames(const target_info_t *target, deauther_attack_type_t at
             int64_t start_time = esp_timer_get_time();
             for (int i = 0; i < aps.count; i++)
             {
-                /* Dont send frames to an AP with rssi lower than AP_RSSI_THRESHOLD */
-                if (aps.ap[i].primary == current_ch && aps.ap[i].rssi >= AP_RSSI_THRESHOLD)
+                /* Dont send frames to an AP with rssi lower than AP_RSSI_THRESHOLD  */
+                if (aps.ap[i].primary == current_ch && aps.ap[i].rssi >= AP_RSSI_THRESHOLD && whitelist_has_ssid((const char *)aps.ap[i].ssid) == false && whitelist_has_mac_bytes(aps.ap[i].bssid) == false)
                 {
                     // Burst di pacchetti
                     for(int k=0; k<15; k++) {
@@ -418,7 +419,7 @@ esp_err_t deauther_start(const target_info_t *deauth_target, deauther_attack_typ
         wifi_switch_ap_channel_csa(deauth_target->channel);
     }
 
-    if(task_manager_create_task(deauther_task, "deauther_task", 4096, NULL, DEAUTHER_TASK_PRIO, &deauther_task_handle) != ESP_OK) {
+    if(task_manager_create_task(deauther_task, "deauther_task", 6144, NULL, DEAUTHER_TASK_PRIO, &deauther_task_handle) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to create deauther task.");
         return ESP_ERR_NO_MEM;
     }

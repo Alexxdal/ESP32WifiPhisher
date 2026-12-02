@@ -23,6 +23,7 @@
 #include "ble_identify.h"
 #include "bleMng.h"
 #include "ble_spam.h"
+#include "whitelist.h"
 #include <libwifi.h>
 
 
@@ -1952,6 +1953,154 @@ static esp_err_t api_get_scanned_ap(ws_frame_req_t *req)
 }
 
 
+static void serialize_whitelist_to_json_array(cJSON *arr, const whitelist_list_t *list)
+{
+    if (!arr || !list) return;
+    for (int i = 0; i < list->count; i++) {
+        cJSON *item = cJSON_CreateObject();
+        cJSON_AddNumberToObject(item, "type", list->entries[i].type);
+        cJSON_AddStringToObject(item, "value", list->entries[i].value);
+        cJSON_AddStringToObject(item, "label", list->entries[i].label);
+        cJSON_AddItemToArray(arr, item);
+    }
+}
+
+
+static esp_err_t api_get_whitelist(ws_frame_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_FAIL;
+
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "whitelist_data");
+    cJSON_AddStringToObject(root, "status", "ok");
+
+    cJSON *fixed_arr = cJSON_AddArrayToObject(root, "fixed");
+    serialize_whitelist_to_json_array(fixed_arr, whitelist_get_all());
+
+    cJSON *temp_arr = cJSON_AddArrayToObject(root, "temp");
+    serialize_whitelist_to_json_array(temp_arr, whitelist_temp_get_all());
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd,
+        .fd = req->fd,
+        .payload = json_response,
+        .len = strlen(json_response),
+        .need_free = true
+    };
+
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_add_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope"); // "fixed" | "temp"
+    cJSON *j_type  = cJSON_GetObjectItemCaseSensitive(json, "type");  // 0=MAC, 1=SSID, 2=HOSTNAME
+    cJSON *j_val   = cJSON_GetObjectItemCaseSensitive(json, "value");
+    cJSON *j_label = cJSON_GetObjectItemCaseSensitive(json, "label");
+
+    if (!cJSON_IsNumber(j_type) || !cJSON_IsString(j_val) || j_val->valuestring[0] == '\0') {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Missing type or value");
+        return ESP_FAIL;
+    }
+
+    wl_type_t type = (wl_type_t)cJSON_GetNumberValue(j_type);
+    const char *label = cJSON_IsString(j_label) ? j_label->valuestring : "Device";
+    bool is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+
+    esp_err_t err = is_temp
+        ? whitelist_temp_add_entry(type, j_val->valuestring, label)
+        : whitelist_add_entry(type, j_val->valuestring, label);
+
+    cJSON_Delete(json);
+
+    if (err == ESP_ERR_NO_MEM) {
+        api_send_status_frame(req, "error", "Whitelist full (max 10 entries)");
+        return err;
+    } else if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Failed to add entry");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", is_temp ? "Added to temp whitelist" : "Saved to permanent whitelist");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_remove_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope");
+    cJSON *j_type  = cJSON_GetObjectItemCaseSensitive(json, "type");
+    cJSON *j_val   = cJSON_GetObjectItemCaseSensitive(json, "value");
+
+    if (!cJSON_IsNumber(j_type) || !cJSON_IsString(j_val)) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Missing parameters");
+        return ESP_FAIL;
+    }
+
+    wl_type_t type = (wl_type_t)cJSON_GetNumberValue(j_type);
+    bool is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+
+    esp_err_t err = is_temp
+        ? whitelist_temp_remove_entry(type, j_val->valuestring)
+        : whitelist_remove_entry(type, j_val->valuestring);
+
+    cJSON_Delete(json);
+
+    if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Entry not found");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", "Entry removed");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_clear_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    bool is_temp = false;
+    if (json) {
+        cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope");
+        is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+        cJSON_Delete(json);
+    }
+
+    if (is_temp) {
+        whitelist_temp_clear();
+        api_send_status_frame(req, "ok", "Temporary whitelist cleared");
+    } else {
+        whitelist_clear();
+        api_send_status_frame(req, "ok", "Permanent whitelist cleared");
+    }
+    return ESP_OK;
+}
+
+
 static const api_cmd_t api_cmd_list[] = {
     { API_GET_STATUS, api_get_status },
     { API_SET_AP_SETTINGS, api_admin_set_ap_settings },
@@ -1985,7 +2134,11 @@ static const api_cmd_t api_cmd_list[] = {
     { API_BLE_DEVICES_CLEAR, api_ble_devices_clear },
     { API_START_BLE_SPAM, api_start_ble_spam },
     { API_STOP_BLE_SPAM, api_stop_ble_spam },
-    { API_GET_SCANNED_AP, api_get_scanned_ap }
+    { API_GET_SCANNED_AP, api_get_scanned_ap },
+    { API_GET_WHITELIST, api_get_whitelist },
+    { API_ADD_WHITELIST, api_add_whitelist },
+    { API_REMOVE_WHITELIST, api_remove_whitelist },
+    { API_CLEAR_WHITELIST, api_clear_whitelist }
 };
 
 
