@@ -362,11 +362,21 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
             const uint8_t *src_mac = (uint8_t *)frame->header.mgmt_ordered.addr2;
             /* Check if this is a new probe request */
             for (int i = 0; i < captured_probes.num_probes; i++) {
-                if (memcmp(captured_probes.probes[i].mac, src_mac, 6) == 0 && strcmp(captured_probes.probes[i].ssid, probe_req_info.ssid) == 0) {
-                    captured_probes.probes[i].rssi = sniffer_pkt->rssi;
-                    captured_probes.probes[i].channel = sniffer_pkt->channel;
-                    xSemaphoreGive(probes_semaphore);
-                    goto cleanup;
+                if (memcmp(captured_probes.probes[i].ssid, probe_req_info.ssid, 32) == 0) {
+                    /* Check if randomized mac is sending the same probe request */
+                    if (isMacRandomized(src_mac)) {
+                        memcpy(captured_probes.probes[captured_probes.num_probes].mac, src_mac, 6);
+                        captured_probes.probes[i].rssi = sniffer_pkt->rssi;
+                        captured_probes.probes[i].channel = sniffer_pkt->channel;
+                        xSemaphoreGive(probes_semaphore);
+                        goto cleanup;
+                    }
+                    else if (isMacEqual(captured_probes.probes[i].mac, src_mac)) {
+                        captured_probes.probes[i].rssi = sniffer_pkt->rssi;
+                        captured_probes.probes[i].channel = sniffer_pkt->channel;
+                        xSemaphoreGive(probes_semaphore);
+                        goto cleanup;
+                    }
                 }
             }
             /* New Probe Request */

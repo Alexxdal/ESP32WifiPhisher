@@ -1982,7 +1982,7 @@
                         pendingRequests.delete(id);
                         reject("no reply from the ESP32 (frame lost, command may still have run)");
                     }
-                }, 12000); 
+                }, 30000); 
             });
         }
 
@@ -2367,11 +2367,6 @@
 
         function selectTarget(ssid, bssid, channel, signal, authmode) {
             currentTarget = { ssid, bssid, channel, signal, authmode };
-            const sniffChan = document.getElementById('sniff-chan');
-            if (sniffChan && !sniffChan.disabled && channel) {
-                sniffChan.value = String(channel);
-                log(`Capture channel aligned to CH ${channel}`, "info");
-            }
             document.getElementById('current-target-ssid').innerText = ssid;
             document.getElementById('current-target-bssid').innerText = bssid;
             document.getElementById('home-ssid').innerText = ssid;

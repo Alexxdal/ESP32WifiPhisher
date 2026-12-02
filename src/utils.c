@@ -26,6 +26,15 @@ bool isMacEqual(const uint8_t *mac1, const uint8_t *mac2)
 }
 
 
+bool isMacRandomized(const uint8_t *mac)
+{
+    /* MAC randomizzato (privacy): unicast + locally-administered
+       bit I/G (0x01) = 0  -> unicast
+       bit U/L (0x02) = 1  -> locally administered (non è un OUI reale) */
+    return (mac[0] & 0x03) == 0x02;
+}
+
+
 bool macstr_to_bytes(const char *mac_str, uint8_t *mac_out) 
 {
     if (mac_str == NULL || mac_out == NULL || strlen(mac_str) != 17) {
