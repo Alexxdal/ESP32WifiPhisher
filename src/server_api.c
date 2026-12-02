@@ -135,6 +135,9 @@ static esp_err_t api_get_status(ws_frame_req_t *req)
     cJSON_AddBoolToObject(root, "et_running", is_et_running);
     cJSON_AddBoolToObject(root, "deauth_running", is_deauth_running);
     cJSON_AddBoolToObject(root, "karma_running", is_karma_running);
+    bool en = false;
+    ESP_ERROR_CHECK(esp_wifi_get_promiscuous(&en));
+    cJSON_AddBoolToObject(root, "sniffer_running", en);
 
     // Wifi connection status
     cJSON_AddBoolToObject(root, "wifi_connected", wifi_is_connected());
@@ -933,6 +936,8 @@ static esp_err_t api_start_raw_sniffer(ws_frame_req_t *req)
     bool hopping = false;
     int type = 0;
     uint32_t subtype = 0;
+    uint8_t target_bssid[6] = {0};
+    bool has_bssid = false;
 
     if(json) {
         // Estrai parametri dal JSON
@@ -940,18 +945,25 @@ static esp_err_t api_start_raw_sniffer(ws_frame_req_t *req)
         cJSON *j_hop = cJSON_GetObjectItem(json, "hopping");
         cJSON *j_type = cJSON_GetObjectItem(json, "type");
         cJSON *j_sub = cJSON_GetObjectItem(json, "subtype");
+        cJSON *j_bssid = cJSON_GetObjectItem(json, "bssid");
 
         if(j_chan) channel = cJSON_GetNumberValue(j_chan);
         if(j_hop) hopping = cJSON_IsTrue(j_hop);
         if(j_type) type = cJSON_GetNumberValue(j_type);
+        if(j_sub)  subtype = (uint32_t)j_sub->valuedouble;
         
-        // Usa valuedouble per sicurezza con numeri grandi (0xFFFFFFFF) in JSON
-        if(j_sub) subtype = (uint32_t)j_sub->valuedouble; 
+        if (cJSON_IsString(j_bssid) &&
+            sscanf(j_bssid->valuestring, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
+                   &target_bssid[0],&target_bssid[1],&target_bssid[2],
+                   &target_bssid[3],&target_bssid[4],&target_bssid[5]) == 6) {
+            has_bssid = true;
+        }
         
         cJSON_Delete(json);
     }
 
     wifi_start_sniffing();
+    wifi_sniffer_set_bssid_filter(has_bssid ? target_bssid : NULL);
 
     // 3. Gestione Canale / Hopping
     if (hopping) {

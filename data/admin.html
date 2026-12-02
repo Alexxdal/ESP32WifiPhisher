@@ -991,44 +991,57 @@
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:15px; margin-bottom:20px; flex-wrap:wrap; gap:15px;"> 
-                <!-- TOOLBAR MINIMALE AIRODUMP-STYLE -->
-                <div style="display:flex; align-items:center; gap:10px; background:#121212; padding:8px 12px; border-radius:6px; border:1px solid #333;">
+                <!-- TOOLBAR AIRODUMP-STYLE CON TARGET LOCK -->
+                <div style="display:flex; align-items:center; gap:10px; background:#121212; padding:8px 12px; border-radius:6px; border:1px solid #333; flex-wrap:wrap;">
                     <span style="font-size:0.75rem; color:#aaa; font-weight:bold; letter-spacing:1px;" data-i18n="channel">CH:</span>
                     <select id="recon-chan" style="width: auto; padding: 4px 20px 4px 8px; height: 30px; font-size: 0.8rem; margin:0; min-width: 110px;">
                         <option value="0" data-i18n="opt_all_hop">ALL (HOP)</option>
-                        <!-- I canali verranno popolati via JS -->
                     </select>
+
+                    <!-- Input manuale MAC Target (AP o Client) -->
+                    <input type="text" id="recon-target-input" placeholder="Target MAC (AA:BB:CC:DD:EE:FF)" 
+                        style="width: 215px; padding: 4px 8px; height: 30px; font-size: 0.8rem; margin:0; text-transform: uppercase;">
+                    <button class="secondary" onclick="applyManualReconTarget()" style="padding: 6px 10px; margin:0; font-size:0.75rem;">LOCK MAC</button>
                     
                     <button onclick="startRecon()" id="btn-recon-start" style="padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_start">START</button>
                     <button class="danger" onclick="stopRecon()" id="btn-recon-stop" disabled style="opacity:0.5; cursor:not-allowed; padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_stop">STOP</button>
                     <button class="secondary" onclick="clearReconData()" style="padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_clear">CLEAR</button>
+                    
+                    <!-- Chip di stato lock attivo -->
+                    <span id="recon-lock-chip" style="display:none; align-items:center; gap:8px; background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:4px 10px; font-size:0.75rem; font-weight:bold;">
+                        <span id="recon-lock-text"></span>
+                        <span onclick="clearReconTarget()" style="cursor:pointer; color:var(--danger); margin-left:4px;" title="Unlock Target">✕</span>
+                    </span>
                 </div>
             </div>
 
+            <!-- TABELLA ACCESS POINTS -->
             <div class="card" style="padding:0; overflow-x:auto; margin-bottom: 20px;">
-                    <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:var(--accent); font-size: 0.85rem;" data-i18n="access_points">
-                        ACCESS POINTS
-                    </div>
-                    <table class="wifi-table" style="font-family: 'Courier New', monospace; font-size: 0.8rem;">
-                        <thead style="background: #1e1e1e;">
-                            <tr>
-                                <th data-i18n="th_essid">ESSID</th>
-                                <th data-i18n="th_bssid">BSSID</th>
-                                <th data-i18n="th_pwr">PWR</th>
-                                <th data-i18n="th_ch">CH</th>
-                                <th data-i18n="th_pkts">FRAMES</th>
-                                <th data-i18n="th_clients">CLIENTS</th> 
-                                <th data-i18n="th_bytes">BYTES</th>
-                                <th data-i18n="th_sec">ENC</th>
-                                <th data-i18n="th_hs">HS</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recon-ap-body">
-                            <tr><td colspan="9" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_ap_empty">Start an attack or scan to listen...</td></tr>
-                        </tbody>
-                    </table>
-                </div>  
+                <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:var(--accent); font-size: 0.85rem;" data-i18n="access_points">
+                    ACCESS POINTS
+                </div>
+                <table class="wifi-table" style="font-family: 'Courier New', monospace; font-size: 0.8rem;">
+                    <thead style="background: #1e1e1e;">
+                        <tr>
+                            <th data-i18n="th_essid">ESSID</th>
+                            <th data-i18n="th_bssid">BSSID</th>
+                            <th data-i18n="th_pwr">PWR</th>
+                            <th data-i18n="th_ch">CH</th>
+                            <th data-i18n="th_pkts">FRAMES</th>
+                            <th data-i18n="th_clients">CLIENTS</th> 
+                            <th data-i18n="th_bytes">BYTES</th>
+                            <th data-i18n="th_sec">ENC</th>
+                            <th data-i18n="th_hs">HS</th>
+                            <th data-i18n="th_action">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recon-ap-body">
+                        <tr><td colspan="10" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_ap_empty">Start an attack or scan to listen...</td></tr>
+                    </tbody>
+                </table>
+            </div>  
 
+            <!-- TABELLA CLIENTS -->
             <div class="card" style="padding:0; overflow-x:auto;">
                 <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:#00bcd4; font-size: 0.85rem;" data-i18n="clients">
                     CLIENTS
@@ -1043,10 +1056,11 @@
                             <th data-i18n="th_probes">PROBES</th>
                             <th data-i18n="th_pkts">FRAMES</th>
                             <th data-i18n="th_bytes">BYTES</th>
+                            <th data-i18n="th_action">ACTION</th>
                         </tr>
                     </thead>
                     <tbody id="recon-cli-body">
-                        <tr><td colspan="7" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_cli_empty">Waiting for clients...</td></tr>
+                        <tr><td colspan="8" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_cli_empty">Waiting for clients...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1562,6 +1576,7 @@
         let statusInterval = null;
         let reconPollingInterval = null;
         let isReconRunning = false;
+        let reconTarget = null;
         let currentTarget = null;
         let karmaInterval = null;
         let ssidFinderInterval = null;
@@ -1913,10 +1928,18 @@
                 if (statusInterval) clearInterval(statusInterval);
                 if (reconPollingInterval) clearInterval(reconPollingInterval);
                 document.querySelector('.top-bar').style.borderBottom = "1px solid var(--border)";
+                
+                // Sincronizza subito lo stato dei pulsanti alla riconnessione
+                requestSystemStatus();
+                if (snifferActive) {
+                    sendCommand(CMD.START_PACKET_ANALYZER).catch(() => {});
+                }
+                
                 statusInterval = setInterval(() => {
                     if (document.hidden) return;
                     requestSystemStatus();
                 }, 5000);
+                
                 // Alternate polling
                 reconPollingInterval = setInterval(() => {
                     if (document.hidden) return;
@@ -2290,6 +2313,24 @@
                         if(staSsidEl) staSsidEl.innerText = currentTranslations["status_none"] || "NONE";
                     }
                 }
+                // --- SINCRONIZZAZIONE STATO SNIFFER (RECON & PACKET ANALYZER) ---
+                if (data.sniffer_running !== undefined) {
+                    const running = Boolean(data.sniffer_running);
+
+                    // Sincronizza sempre Recon (Airodump)
+                    if (isReconRunning !== running) {
+                        setReconUIState(running);
+                    }
+
+                    // Sincronizza Packet Analyzer:
+                    // - Se lo sniffer sull'ESP è fermo (running === false), disattiva sempre i pulsanti del Packet Analyzer
+                    // - Se è attivo (running === true), attivali se sei sul tab Packet Analyzer o se era già attivo
+                    if (!running) {
+                        if (snifferActive) setSnifferUIState(false);
+                    } else if (document.getElementById('view-sniffer').classList.contains('active') || snifferActive) {
+                        if (!snifferActive) setSnifferUIState(true);
+                    }
+                }
             } catch (e) { console.error(e); }
         }
 
@@ -2367,32 +2408,77 @@
 
         function selectTarget(ssid, bssid, channel, signal, authmode) {
             currentTarget = { ssid, bssid, channel, signal, authmode };
-            document.getElementById('current-target-ssid').innerText = ssid;
-            document.getElementById('current-target-bssid').innerText = bssid;
-            document.getElementById('home-ssid').innerText = ssid;
+            const cleanBssid = (bssid || '').toUpperCase();
+            const cleanSsid = (ssid || '').trim();
+            const targetCh = parseInt(channel) || 1;
+
+            // 1. Home & Evil Twin
+            document.getElementById('current-target-ssid').innerText = cleanSsid || '[Hidden SSID]';
+            document.getElementById('current-target-bssid').innerText = cleanBssid;
+            document.getElementById('home-ssid').innerText = cleanSsid || '[Hidden SSID]';
+
             const ssfSsid = document.getElementById('ssf-target-ssid');
-            if(ssfSsid) {
-                if (ssid && ssid.trim() !== "") {
-                    ssfSsid.innerText = ssid;
+            if (ssfSsid) {
+                if (cleanSsid !== "") {
+                    ssfSsid.innerText = cleanSsid;
                     ssfSsid.style.color = "white";
                 } else {
                     ssfSsid.innerText = "[Hidden SSID]";
                     ssfSsid.style.color = "#666";
                 }
-                document.getElementById('ssf-target-bssid').innerText = bssid;
-                document.getElementById('ssf-target-ch').innerText = channel;
+                document.getElementById('ssf-target-bssid').innerText = cleanBssid;
+                document.getElementById('ssf-target-ch').innerText = targetCh;
             }
 
+            // 2. Target Connection (STA)
             const staSsidInput = document.getElementById('sta-ssid');
             if (staSsidInput) {
-                staSsidInput.value = ssid || "";
+                staSsidInput.value = cleanSsid;
             }
 
-            showToast(`Target Selected: ${ssid || '[Hidden SSID]'}`);
-            
+            // 3. Packet Analyzer (Canale + Filtri Display)
+            const sniffChan = document.getElementById('sniff-chan');
+            const sniffHop = document.getElementById('sniff-hop');
+            if (sniffChan && !sniffChan.disabled) {
+                sniffChan.value = targetCh;
+            }
+            if (sniffHop && !sniffHop.disabled) {
+                sniffHop.checked = false;
+            }
+            const filterSrc = document.getElementById('disp-filter-src');
+            const filterDst = document.getElementById('disp-filter-dst');
+            const filterSsid = document.getElementById('disp-filter-ssid');
+            if (filterSrc) filterSrc.value = cleanBssid;
+            if (filterDst) filterDst.value = '';
+            if (filterSsid) filterSsid.value = cleanSsid;
+
+            // 4. Recon / Airodump (Canale + Input MAC Target)
+            const reconChan = document.getElementById('recon-chan');
+            const reconInput = document.getElementById('recon-target-input');
+            if (reconChan && !reconChan.disabled) {
+                reconChan.value = targetCh;
+            }
+            if (reconInput && !isReconRunning) {
+                reconInput.value = cleanBssid;
+            }
+
+            // 5. Deauther (Modalità Single + Preselezione Canale)
+            const deauthMode = document.getElementById('deauth-mode');
+            const deauthBroadcastCh = document.getElementById('deauth-broadcast-channel');
+            if (deauthMode) {
+                deauthMode.value = 'single';
+            }
+            if (deauthBroadcastCh) {
+                deauthBroadcastCh.value = targetCh;
+            }
+            updateDeauthUI();
+
+            showToast(`Target Selected: ${cleanSsid || '[Hidden SSID]'} (CH ${targetCh})`);
+            log(`Target propagated across modules: ${cleanSsid || '[Hidden]'} [${cleanBssid}] on CH ${targetCh}`, "info");
+
+            // Passa alla vista Evil Twin come nel flusso originale
             const evilTwinMenu = document.querySelectorAll('.menu-item')[3]; 
             showView('view-eviltwin', evilTwinMenu);
-            if(document.getElementById('view-deauth').classList.contains('active')) updateDeauthUI();
         }
 
         function updateDeauthUI() {
@@ -2582,15 +2668,13 @@
         }
         
         async function startCapture() {
-            const btnStart = document.getElementById('btn-sniff-start');
-            const btnStop = document.getElementById('btn-sniff-stop');
-            
             const type = parseInt(document.getElementById('sniff-type').value);
             const subtype = parseInt(document.getElementById('sniff-subtype').value);
             const channel = parseInt(document.getElementById('sniff-chan').value);
             const hopping = document.getElementById('sniff-hop').checked;
 
             log(`Starting Sniffer: CH=${hopping?'HOP':channel}, Type=${type}, Sub=${subtype}`, "info");
+            setSnifferUIState(true);
 
             try {
                 // 1. Invia PRIMA il comando di Start Sniffer (applica filtri, canale, ecc)
@@ -2603,179 +2687,31 @@
 
                 // 2. Invia POI il comando per agganciare il Packet Analyzer
                 await sendCommand(CMD.START_PACKET_ANALYZER);
-
-                snifferActive = true;
                 showToast("Packet Analyzer Started");
-                
-                // Aggiorna la UI
-                btnStart.disabled = true; btnStart.style.opacity = "0.5"; btnStart.style.cursor = "not-allowed";
-                btnStop.disabled = false; btnStop.style.opacity = "1"; btnStop.style.cursor = "pointer";
-
-                document.getElementById('sniff-chan').disabled = true;
-                document.getElementById('sniff-hop').disabled = true;
-                document.getElementById('sniff-type').disabled = true;
-                document.getElementById('sniff-subtype').disabled = true;
             } catch (err) {
-                showToast("Error starting analyzer: " + err);
-                log("Packet Analyzer Start Error: " + err, "error");
+                const msg = String(err);
+                // Se la risposta è andata persa per il cambio canale, il comando sull'ESP è comunque partito
+                if (msg.includes("not connected") || msg.includes("frame lost")) {
+                    log("Radio switched channel (WS reconnecting), sniffer active.", "warning");
+                } else {
+                    setSnifferUIState(false);
+                    showToast("Error starting analyzer: " + err);
+                    log("Packet Analyzer Start Error: " + err, "error");
+                }
             }
         }
 
         async function stopCapture() {
-            const btnStart = document.getElementById('btn-sniff-start');
-            const btnStop = document.getElementById('btn-sniff-stop');
-
             try {
-                // 1. Invia PRIMA il comando per sganciare il Packet Analyzer
                 await sendCommand(CMD.STOP_PACKET_ANALYZER);
-
-                // 2. Invia POI il comando per fermare lo Sniffer radio
                 await sendCommand(CMD.STOP_RAW_SNIFFER);
-
-                snifferActive = false;
+                setSnifferUIState(false);
                 showToast("Packet Analyzer Stopped");
                 log("Packet Analyzer stopped.", "warning");
-
-                // Aggiorna la UI
-                btnStart.disabled = false; btnStart.style.opacity = "1"; btnStart.style.cursor = "pointer";
-                btnStop.disabled = true; btnStop.style.opacity = "0.5"; btnStop.style.cursor = "not-allowed";
-
-                document.getElementById('sniff-chan').disabled = false;
-                document.getElementById('sniff-hop').disabled = false;
-                document.getElementById('sniff-type').disabled = false;
-                document.getElementById('sniff-subtype').disabled = false;
-                
-                updateSubtypes();
             } catch (err) {
+                setSnifferUIState(false);
                 log("Packet Analyzer Stop Error: " + err, "error");
             }
-        }
-        
-        // ==========================================
-        // RECON: FETCH ACCESS POINTS
-        // ==========================================
-        async function fetchReconDataAp() {
-            try {
-                const res = await sendCommand(CMD.GET_RECON_DATA_AP);
-                if (!res.aps) return;
-                // Il firmware manda ogni AP come array posizionale (meno byte
-                // sul filo, meno malloc su un device con poca RAM) invece che
-                // come oggetto con chiavi ripetute: [ssid, bssid, rssi, ch,
-                // pkts, bytes, sec, hs] -- vedi api_get_recon_data_aps() in
-                // server_api.c. Lo riportiamo subito a oggetti con le stesse
-                // chiavi di sempre cosi' il resto della UI non cambia.
-                lastApsData = res.aps.map(row => ({
-                    ssid: row[0], bssid: row[1], rssi: row[2], ch: row[3],
-                    pkts: row[4], bytes: row[5], sec: row[6], hs: row[7]
-                }));
-
-                // Aggiorniamo la mappa BSSID -> SSID e la mappa dei conteggi
-                const clientCountMap = {};
-                lastClientsData.forEach(cli => {
-                    const bssidUpper = cli.bssid.toUpperCase();
-                    clientCountMap[bssidUpper] = (clientCountMap[bssidUpper] || 0) + 1;
-                });
-
-                const apBody = document.getElementById('recon-ap-body');
-                apBody.innerHTML = '';
-                
-                lastApsData.sort((a, b) => b.rssi - a.rssi).forEach(ap => {
-                    const bssidUpper = ap.bssid.toUpperCase();
-                    apMap[bssidUpper] = (ap.ssid && ap.ssid.trim() !== "") ? ap.ssid : `<span style="color:#666">&lt;hidden&gt;</span>`;
-                    const cliCount = clientCountMap[bssidUpper] || 0;
-
-                    // --- HOOK PER L'SSID FINDER ---
-                    if (isSsidFinderRunning && currentTarget && bssidUpper === currentTarget.bssid.toUpperCase()) {
-                        // Se l'AP ha un nome valido e l'avevamo segnato come nascosto...
-                        if (ap.ssid && ap.ssid.trim() !== "") {
-                            const tbody = document.getElementById('ssid-finder-body');
-                            if (!tbody.innerHTML.includes(ap.ssid)) { // Evitiamo doppi inserimenti
-                                tbody.innerHTML = `
-                                    <tr>
-                                        <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
-                                        <td style="font-weight:bold; color:var(--accent); font-size:1.1rem;">${ap.ssid}</td>
-                                        <td style="color:white;">${ap.ch}</td>
-                                    </tr>
-                                `;
-                                log(`HIDDEN SSID REVEALED: ${ap.ssid} (${bssidUpper})`, "success");
-                                showToast(`SSID Found: ${ap.ssid}!`);
-                                
-                                // Autoseleziona il nuovo target con il nome corretto
-                                selectTarget(ap.ssid, bssidUpper, ap.ch, ap.rssi, ap.authmode_code);
-                            }
-                        }
-                    }
-                    // -----------------------------
-
-                    let hsText = "-", hsColor = "#444";
-                    if (ap.hs === 2) { hsText = "WPA"; hsColor = "#00e676"; }
-                    else if (ap.hs === 1) { hsText = "PMKID"; hsColor = "#ffab40"; }
-
-                    apBody.innerHTML += `
-                        <tr>
-                            <td style="font-weight:bold; ${(ap.ssid && ap.ssid.trim()) !== "" ? 'color:#fff;' : 'color:#666;'}">${(ap.ssid && ap.ssid.trim()) !== "" ? ap.ssid : '[Hidden SSID]'}</td>
-                            <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
-                            <td style="color:${ap.rssi > -70 ? '#00e676' : (ap.rssi > -85 ? '#ffab40' : '#ff5252')}">${ap.rssi}</td>
-                            <td style="color:#fff;">${ap.ch}</td>
-                            <td>${ap.pkts}</td>
-                            <td style="color:#00bcd4; font-weight:bold;">${cliCount}</td>
-                            <td style="color:#aaa;">${formatBigNumber(ap.bytes)}</td>
-                            <td>${ap.sec}</td>
-                            <td style="color:${hsColor}; font-weight:bold; font-size:0.75rem;">${hsText}</td>
-                        </tr>
-                    `;
-                });
-
-                updateTargetMonitors();
-                renderHandshakeBank();
-            } catch(e) { console.warn("AP Fetch Error:", e); }
-        }
-
-        // ==========================================
-        // RECON: FETCH CLIENTS
-        // ==========================================
-        async function fetchReconDataCli() {
-            try {
-                const res = await sendCommand(CMD.GET_RECON_DATA_CLI);
-                if (!res.clients) return;
-                // Stesso formato compatto degli AP: [mac, bssid, ch, rssi,
-                // pkts, bytes, probes] -- vedi api_get_recon_data_clients()
-                // in server_api.c.
-                lastClientsData = res.clients.map(row => ({
-                    mac: row[0], bssid: row[1], ch: row[2], rssi: row[3],
-                    pkts: row[4], bytes: row[5], probes: row[6]
-                }));
-
-                const cliBody = document.getElementById('recon-cli-body');
-                cliBody.innerHTML = '';
-                
-                lastClientsData.sort((a, b) => {
-                    const bssidCompare = a.bssid.localeCompare(b.bssid);
-                    if (bssidCompare !== 0) return bssidCompare;
-                    return b.rssi - a.rssi;
-                }).forEach(cli => {
-                    const bssidUpper = cli.bssid.toUpperCase();
-                    const macUpper = cli.mac.toUpperCase();
-                    let associatedApName = (bssidUpper === "FF:FF:FF:FF:FF:FF") ? 
-                        '<span style="color:#666">(Not Associated)</span>' : 
-                        (apMap[bssidUpper] || `<span style="color:#888; font-family:monospace;">${bssidUpper}</span>`);
-
-                    cliBody.innerHTML += `
-                        <tr>
-                            <td style="color:#fff; font-weight:bold; font-family:monospace;">${macUpper}</td>
-                            <td style="color:#00e676; font-weight:bold;">${associatedApName}</td>
-                            <td style="color:#fff;">${cli.ch}</td>
-                            <td style="color:${cli.rssi > -70 ? '#00e676' : (cli.rssi > -85 ? '#ffab40' : '#ff5252')}">${cli.rssi}</td>
-                            <td style="color:#fff;">${Array.isArray(cli.probes) ? cli.probes.map(escapeHtml).join(', ') : ''}</td>
-                            <td>${cli.pkts}</td>
-                            <td style="color:#aaa;">${formatBigNumber(cli.bytes)}</td>
-                        </tr>
-                    `;
-                });
-
-                fetchKarmaProbes();
-                updateTargetMonitors();
-            } catch(e) { console.warn("CLI Fetch Error:", e); }
         }
 
         async function connectSta() {
@@ -2870,6 +2806,339 @@
         // ==========================================
         // RECON: START / STOP CONTROLS
         // ==========================================
+        function isValidMac(mac) {
+            return /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(mac);
+        }
+
+        function applyManualReconTarget() {
+            const input = document.getElementById('recon-target-input');
+            const mac = input.value.trim().toUpperCase();
+            if (!isValidMac(mac)) {
+                showToast("Invalid MAC format (use AA:BB:CC:DD:EE:FF)");
+                return;
+            }
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+            lockReconTarget(mac, chanVal, 'MANUAL');
+        }
+
+        async function lockReconTarget(mac, ch, type = 'CLIENT') {
+            const cleanMac = mac.toUpperCase();
+            const targetCh = parseInt(ch) || 0;
+            const hopping = (targetCh === 0);
+
+            reconTarget = { mac: cleanMac, ch: targetCh, type: type };
+            document.getElementById('recon-target-input').value = cleanMac;
+            if (targetCh > 0) {
+                document.getElementById('recon-chan').value = targetCh;
+            }
+
+            updateReconLockUI();
+            setReconUIState(true);
+            log(`Locking passive recon on ${type}: ${cleanMac} (${hopping ? 'HOP' : 'CH ' + targetCh})`, "warning");
+
+            try {
+                await sendCommand(CMD.STOP_RAW_SNIFFER).catch(() => {});
+                await sendCommand(CMD.START_RAW_SNIFFER, {
+                    type: 0,
+                    subtype: 0,
+                    channel: hopping ? 1 : targetCh,
+                    hopping: hopping,
+                    mac: cleanMac,
+                    bssid: cleanMac,
+                    target_type: type.toLowerCase()
+                });
+
+                showToast(`Sniffing locked on ${cleanMac}`);
+                fetchReconDataAp();
+                fetchReconDataCli();
+            } catch (e) {
+                const msg = String(e);
+                if (!msg.includes("not connected") && !msg.includes("frame lost")) {
+                    setReconUIState(false);
+                    log("Lock error: " + e, "error");
+                    showToast("Error locking target");
+                }
+            }
+        }
+
+        async function clearReconTarget() {
+            reconTarget = null;
+            document.getElementById('recon-target-input').value = '';
+            updateReconLockUI();
+
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+            const hopping = (chanVal === 0);
+
+            try {
+                if (isReconRunning) {
+                    await sendCommand(CMD.STOP_RAW_SNIFFER).catch(() => {});
+                    await sendCommand(CMD.START_RAW_SNIFFER, {
+                        type: 0,
+                        subtype: 0,
+                        channel: hopping ? 1 : chanVal,
+                        hopping: hopping
+                    });
+                }
+                showToast("Target filter cleared");
+                log("Recon target filter removed.", "info");
+                fetchReconDataAp();
+                fetchReconDataCli();
+            } catch (e) {
+                log("Clear target error: " + e, "error");
+            }
+        }
+
+        function updateReconLockUI() {
+            const chip = document.getElementById('recon-lock-chip');
+            if (!chip) return;
+            if (reconTarget) {
+                chip.style.display = 'inline-flex';
+                const chLabel = reconTarget.ch > 0 ? `CH ${reconTarget.ch}` : 'HOP';
+                document.getElementById('recon-lock-text').innerText = `🎯 [${reconTarget.type}] ${reconTarget.mac} (${chLabel})`;
+            } else {
+                chip.style.display = 'none';
+            }
+        }
+
+        function startRecon() {
+            const manualMac = document.getElementById('recon-target-input').value.trim().toUpperCase();
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+
+            if (manualMac !== "") {
+                if (!isValidMac(manualMac)) {
+                    showToast("Invalid MAC format");
+                    return;
+                }
+                lockReconTarget(manualMac, chanVal, reconTarget ? reconTarget.type : 'MANUAL');
+                return;
+            }
+
+            const hopping = (chanVal === 0);
+            const channel = hopping ? 1 : chanVal;
+
+            log(`Starting Airodump (airodump-ng): CH=${hopping ? 'HOPPING' : channel}`, "info");
+            setReconUIState(true);
+
+            const payload = {
+                type: 0,
+                subtype: 0,
+                channel: channel,
+                hopping: hopping
+            };
+
+            if (reconTarget) {
+                payload.mac = reconTarget.mac;
+                payload.bssid = reconTarget.mac;
+            }
+
+            sendCommand(CMD.START_RAW_SNIFFER, payload).then(() => {
+                showToast("Airodump Started");
+            }).catch(err => {
+                const msg = String(err);
+                if (msg.includes("not connected") || msg.includes("frame lost")) {
+                    log("Radio switched channel (WS reconnecting), recon active.", "warning");
+                } else {
+                    setReconUIState(false);
+                    showToast("Error starting Airodump");
+                    log("Airodump Start Error: " + err, "error");
+                }
+            });
+        }
+
+        function setSnifferUIState(running) {
+            snifferActive = running;
+            const btnStart = document.getElementById('btn-sniff-start');
+            const btnStop = document.getElementById('btn-sniff-stop');
+            if (!btnStart || !btnStop) return;
+
+            btnStart.disabled = running;
+            btnStart.style.opacity = running ? "0.5" : "1";
+            btnStart.style.cursor = running ? "not-allowed" : "pointer";
+
+            btnStop.disabled = !running;
+            btnStop.style.opacity = running ? "1" : "0.5";
+            btnStop.style.cursor = running ? "pointer" : "not-allowed";
+
+            document.getElementById('sniff-chan').disabled = running;
+            document.getElementById('sniff-hop').disabled = running;
+            document.getElementById('sniff-type').disabled = running;
+            if (running) {
+                document.getElementById('sniff-subtype').disabled = true;
+            } else {
+                updateSubtypes();
+            }
+        }
+
+        function setReconUIState(running) {
+            isReconRunning = running;
+            const btnStart = document.getElementById('btn-recon-start');
+            const btnStop = document.getElementById('btn-recon-stop');
+            const chanSel = document.getElementById('recon-chan');
+            if (!btnStart || !btnStop) return;
+
+            btnStart.disabled = running;
+            btnStart.style.opacity = running ? "0.5" : "1";
+            btnStart.style.cursor = running ? "not-allowed" : "pointer";
+
+            btnStop.disabled = !running;
+            btnStop.style.opacity = running ? "1" : "0.5";
+            btnStop.style.cursor = running ? "pointer" : "not-allowed";
+
+            if (chanSel) chanSel.disabled = running;
+        }
+
+        async function fetchReconDataAp() {
+            try {
+                const res = await sendCommand(CMD.GET_RECON_DATA_AP);
+                if (!res.aps) return;
+
+                lastApsData = res.aps.map(row => ({
+                    ssid: row[0], bssid: row[1], rssi: row[2], ch: row[3],
+                    pkts: row[4], bytes: row[5], sec: row[6], hs: row[7]
+                }));
+
+                const clientCountMap = {};
+                lastClientsData.forEach(cli => {
+                    const bssidUpper = cli.bssid.toUpperCase();
+                    clientCountMap[bssidUpper] = (clientCountMap[bssidUpper] || 0) + 1;
+                });
+
+                const apBody = document.getElementById('recon-ap-body');
+                apBody.innerHTML = '';
+
+                lastApsData.sort((a, b) => b.rssi - a.rssi).forEach(ap => {
+                    const bssidUpper = ap.bssid.toUpperCase();
+                    apMap[bssidUpper] = (ap.ssid && ap.ssid.trim() !== "") ? ap.ssid : `<span style="color:#666">&lt;hidden&gt;</span>`;
+                    const cliCount = clientCountMap[bssidUpper] || 0;
+
+                    if (isSsidFinderRunning && currentTarget && bssidUpper === currentTarget.bssid.toUpperCase()) {
+                        if (ap.ssid && ap.ssid.trim() !== "") {
+                            const tbody = document.getElementById('ssid-finder-body');
+                            if (tbody && !tbody.innerHTML.includes(ap.ssid)) {
+                                tbody.innerHTML = `
+                                    <tr>
+                                        <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
+                                        <td style="font-weight:bold; color:var(--accent); font-size:1.1rem;">${ap.ssid}</td>
+                                        <td style="color:white;">${ap.ch}</td>
+                                    </tr>
+                                `;
+                                log(`HIDDEN SSID REVEALED: ${ap.ssid} (${bssidUpper})`, "success");
+                                showToast(`SSID Found: ${ap.ssid}!`);
+                                selectTarget(ap.ssid, bssidUpper, ap.ch, ap.rssi, ap.authmode_code);
+                            }
+                        }
+                    }
+
+                    let hsText = "-", hsColor = "#444";
+                    if (ap.hs === 2) { hsText = "WPA"; hsColor = "#00e676"; }
+                    else if (ap.hs === 1) { hsText = "PMKID"; hsColor = "#ffab40"; }
+
+                    const isLocked = reconTarget && reconTarget.mac === bssidUpper;
+                    const rowStyle = isLocked ? 'background: rgba(0, 230, 118, 0.08);' : '';
+
+                    apBody.innerHTML += `
+                        <tr style="${rowStyle}">
+                            <td style="font-weight:bold; ${(ap.ssid && ap.ssid.trim()) !== "" ? 'color:#fff;' : 'color:#666;'}">${(ap.ssid && ap.ssid.trim()) !== "" ? ap.ssid : '[Hidden SSID]'}</td>
+                            <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
+                            <td style="color:${ap.rssi > -70 ? '#00e676' : (ap.rssi > -85 ? '#ffab40' : '#ff5252')}">${ap.rssi}</td>
+                            <td style="color:#fff;">${ap.ch}</td>
+                            <td>${ap.pkts}</td>
+                            <td style="color:#00bcd4; font-weight:bold;">${cliCount}</td>
+                            <td style="color:#aaa;">${formatBigNumber(ap.bytes)}</td>
+                            <td>${ap.sec}</td>
+                            <td style="color:${hsColor}; font-weight:bold; font-size:0.75rem;">${hsText}</td>
+                            <td>
+                                <button class="${isLocked ? 'danger' : 'secondary'}" 
+                                        style="padding:3px 8px; margin:0; font-size:0.65rem;"
+                                        onclick="${isLocked ? 'clearReconTarget()' : `lockReconTarget('${bssidUpper}', ${ap.ch}, 'AP')`}">
+                                    ${isLocked ? 'UNLOCK' : 'LOCK'}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                updateTargetMonitors();
+                renderHandshakeBank();
+            } catch(e) { console.warn("AP Fetch Error:", e); }
+        }
+
+        async function fetchReconDataCli() {
+            try {
+                const res = await sendCommand(CMD.GET_RECON_DATA_CLI);
+                if (!res.clients) return;
+
+                lastClientsData = res.clients.map(row => ({
+                    mac: row[0], bssid: row[1], ch: row[2], rssi: row[3],
+                    pkts: row[4], bytes: row[5], probes: row[6]
+                }));
+
+                const cliBody = document.getElementById('recon-cli-body');
+                cliBody.innerHTML = '';
+
+                // Se c'è un target client bloccato, lo filtriamo anche lato UI nel caso arrivino pacchetti residui in buffer
+                let displayClients = lastClientsData;
+                if (reconTarget && (reconTarget.type === 'CLIENT' || reconTarget.type === 'MANUAL')) {
+                    const filtered = lastClientsData.filter(c => 
+                        c.mac.toUpperCase() === reconTarget.mac || c.bssid.toUpperCase() === reconTarget.mac
+                    );
+                    if (filtered.length > 0) displayClients = filtered;
+                }
+
+                displayClients.sort((a, b) => {
+                    const bssidCompare = a.bssid.localeCompare(b.bssid);
+                    if (bssidCompare !== 0) return bssidCompare;
+                    return b.rssi - a.rssi;
+                }).forEach(cli => {
+                    const bssidUpper = cli.bssid.toUpperCase();
+                    const macUpper = cli.mac.toUpperCase();
+                    let associatedApName = (bssidUpper === "FF:FF:FF:FF:FF:FF") ? 
+                        '<span style="color:#666">(Not Associated)</span>' : 
+                        (apMap[bssidUpper] || `<span style="color:#888; font-family:monospace;">${bssidUpper}</span>`);
+
+                    const isLocked = reconTarget && reconTarget.mac === macUpper;
+                    const rowStyle = isLocked ? 'background: rgba(0, 230, 118, 0.12);' : '';
+
+                    cliBody.innerHTML += `
+                        <tr style="${rowStyle}">
+                            <td style="color:${isLocked ? 'var(--accent)' : '#fff'}; font-weight:bold; font-family:monospace;">${macUpper}</td>
+                            <td style="color:#00e676; font-weight:bold;">${associatedApName}</td>
+                            <td style="color:#fff;">${cli.ch}</td>
+                            <td style="color:${cli.rssi > -70 ? '#00e676' : (cli.rssi > -85 ? '#ffab40' : '#ff5252')}">${cli.rssi}</td>
+                            <td style="color:#fff;">${Array.isArray(cli.probes) ? cli.probes.map(escapeHtml).join(', ') : ''}</td>
+                            <td>${cli.pkts}</td>
+                            <td style="color:#aaa;">${formatBigNumber(cli.bytes)}</td>
+                            <td>
+                                <button class="${isLocked ? 'danger' : ''}" 
+                                        style="padding:3px 8px; margin:0; font-size:0.65rem;"
+                                        onclick="${isLocked ? 'clearReconTarget()' : `lockReconTarget('${macUpper}', ${cli.ch}, 'CLIENT')`}">
+                                    ${isLocked ? 'UNLOCK' : 'SNIFF CLIENT'}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                fetchKarmaProbes();
+                updateTargetMonitors();
+            } catch(e) { console.warn("CLI Fetch Error:", e); }
+        }
+
+        function clearReconData() {
+            lastApsData = [];
+            lastClientsData = [];
+            apMap = {};
+            
+            const apBody = document.getElementById('recon-ap-body');
+            if(apBody) apBody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:15px; color:#666;">Data cleared. Start Airodump to map networks...</td></tr>';
+            
+            const cliBody = document.getElementById('recon-cli-body');
+            if(cliBody) cliBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:15px; color:#666;">Data cleared. Waiting for clients...</td></tr>';
+            
+            showToast("Airodump Data Cleared");
+            log("Airodump memory cleared.", "info");
+        }
+        
         function populateReconChannels() {
             const sel = document.getElementById('recon-chan');
             if(!sel) return;
@@ -2917,68 +3186,16 @@
             });
             sel.appendChild(grp5);
         }
-        
-        function startRecon() {
-            const chanVal = parseInt(document.getElementById('recon-chan').value);
-            const hopping = (chanVal === 0);
-            const channel = hopping ? 1 : chanVal; // Fallback al ch 1 iniziale se in hopping
-            
-            log(`Starting Airodump (airodump-ng): CH=${hopping ? 'HOPPING' : channel}`, "info");
-            
-            sendCommand(CMD.START_RAW_SNIFFER, { 
-                type: 0, 
-                subtype: 0, 
-                channel: channel, 
-                hopping: hopping
-            }).then(() => {
-                isReconRunning = true;
-                showToast("Airodump Started");
-                
-                const btnStart = document.getElementById('btn-recon-start');
-                const btnStop = document.getElementById('btn-recon-stop');
-                
-                btnStart.disabled = true; btnStart.style.opacity = "0.5"; btnStart.style.cursor = "not-allowed";
-                document.getElementById('recon-chan').disabled = true;
-                
-                btnStop.disabled = false; btnStop.style.opacity = "1"; btnStop.style.cursor = "pointer";
-            }).catch(err => {
-                showToast("Error starting Airodump");
-                log("Airodump Start Error: " + err, "error");
-            });
-        }
 
         function stopRecon() {
             log("Stopping Airodump...", "warning");
-            
             sendCommand(CMD.STOP_RAW_SNIFFER).then(() => {
-                isReconRunning = false;
+                setReconUIState(false);
                 showToast("Airodump Stopped");
-                
-                const btnStart = document.getElementById('btn-recon-start');
-                const btnStop = document.getElementById('btn-recon-stop');
-                
-                btnStart.disabled = false; btnStart.style.opacity = "1"; btnStart.style.cursor = "pointer";
-                document.getElementById('recon-chan').disabled = false;
-                
-                btnStop.disabled = true; btnStop.style.opacity = "0.5"; btnStop.style.cursor = "not-allowed";
             }).catch(err => {
+                setReconUIState(false);
                 log("Airodump Stop Error: " + err, "error");
             });
-        }
-
-        function clearReconData() {
-            lastApsData = [];
-            lastClientsData = [];
-            apMap = {};
-            
-            const apBody = document.getElementById('recon-ap-body');
-            if(apBody) apBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:15px; color:#666;">Data cleared. Start Airodump to map networks...</td></tr>';
-            
-            const cliBody = document.getElementById('recon-cli-body');
-            if(cliBody) cliBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:15px; color:#666;">Data cleared. Waiting for clients...</td></tr>';
-            
-            showToast("Airodump Data Cleared");
-            log("Airodump memory cleared.", "info");
         }
         
         async function getLastWifiCredential() {
