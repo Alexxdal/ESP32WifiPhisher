@@ -347,7 +347,7 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
 {
     if(frame == NULL || sniffer_pkt == NULL || probes_semaphore == NULL) return;
 
-    if (frame->frame_control.type != TYPE_MANAGEMENT && frame->frame_control.subtype != SUBTYPE_PROBE_REQ) return;
+    if (frame->frame_control.type != TYPE_MANAGEMENT || frame->frame_control.subtype != SUBTYPE_PROBE_REQ) return;
 
     struct libwifi_sta probe_req_info = {0};
     if (libwifi_parse_probe_req(&probe_req_info, frame) == 0)
@@ -364,8 +364,8 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
             for (int i = 0; i < captured_probes.num_probes; i++) {
                 if (memcmp(captured_probes.probes[i].ssid, probe_req_info.ssid, 32) == 0) {
                     /* Check if randomized mac is sending the same probe request */
-                    if (isMacRandomized(src_mac)) {
-                        memcpy(captured_probes.probes[captured_probes.num_probes].mac, src_mac, 6);
+                    if (isMacRandomized(src_mac) && isMacRandomized(captured_probes.probes[i].mac)) {
+                        memcpy(captured_probes.probes[i].mac, src_mac, 6);
                         captured_probes.probes[i].rssi = sniffer_pkt->rssi;
                         captured_probes.probes[i].channel = sniffer_pkt->channel;
                         xSemaphoreGive(probes_semaphore);
@@ -389,7 +389,10 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
                 ws_log(TAG, "New Probe Req: %s from "MACSTR, probe_req_info.ssid, MAC2STR(src_mac));
                 ESP_LOGI(TAG, "New Probe Req: %s from "MACSTR, probe_req_info.ssid, MAC2STR(src_mac));
             }
-            add_client_to_list(src_mac, dst_mac, sniffer_pkt->length, true, sniffer_pkt->rssi, sniffer_pkt->channel);
+            /* Is better to skip randomized mac clients from probe request */
+            if (!isMacRandomized(src_mac)) {
+                add_client_to_list(src_mac, dst_mac, sniffer_pkt->length, true, sniffer_pkt->rssi, sniffer_pkt->channel);
+            }
             xSemaphoreGive(probes_semaphore);
         }
     cleanup:
