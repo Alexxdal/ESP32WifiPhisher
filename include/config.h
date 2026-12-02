@@ -68,4 +68,25 @@ esp_err_t save_bool_to_nvs(const char* key, bool value);
 esp_err_t read_bool_from_nvs(const char* key, bool *value);
 
 
+/**
+ * @brief Save blob to flash
+ * @param key
+ * @param data
+ * @param length
+ * @return esp_err_t
+ */
+esp_err_t save_blob_to_nvs(const char* key, const void* data, size_t length);
+
+
+/**
+ * @brief Read blob from flash into a buffer of a known size.
+ * @param key
+ * @param data
+ * @param max_size
+ * @param out_size
+ * @return esp_err_t
+ */
+esp_err_t read_blob_from_nvs_sized(const char* key, void* data, size_t max_size, size_t* out_size);
+
+
 #endif
