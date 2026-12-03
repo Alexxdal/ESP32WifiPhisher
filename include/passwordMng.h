@@ -21,7 +21,7 @@ esp_err_t password_manager_init(void);
  * 
  * @param text 
  */
-void password_manager_save(char *text);
+void password_manager_save(const char *text);
 
 
 /**

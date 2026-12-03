@@ -12,7 +12,6 @@
 
 static const char *TAG = "PASSWORD_MANAGER";
 static QueueHandle_t password_queue = NULL;
-//static uint8_t *pcap_pointer = NULL;
 #define QUEUE_LENGTH 4
 #define PASSWORD_ITEM_SIZE 128
 
@@ -35,9 +34,10 @@ static esp_err_t password_manager_check_space(size_t data_to_write)
 }
 
 
-static void password_manager_save_spiffs(char *text)
+static void password_manager_save_spiffs(const char *text)
 {
-    if(password_manager_check_space(strlen(text)) != ESP_OK )
+    size_t len = strlen(text);
+    if (password_manager_check_space(len + 1) != ESP_OK)
     {
         ESP_LOGW(TAG, "Not enough space in SPIFFS to save password, skipping...");
         return;
@@ -49,7 +49,8 @@ static void password_manager_save_spiffs(char *text)
         return;
     }
 
-    fprintf(file, "%s\n", text);
+    fwrite(text, 1, len, file);
+    fputc('\n', file);
     fflush(file);
     fclose(file);
 }
@@ -103,13 +104,23 @@ esp_err_t password_manager_init(void)
 }
 
 
-void password_manager_save(char *text)
+void password_manager_save(const char *text)
 {
-    if (strlen(text) >= PASSWORD_ITEM_SIZE) {
+    if (text == NULL) {
+        return;
+    }
+
+    size_t len = strlen(text);
+    if (len >= PASSWORD_ITEM_SIZE) {
         ESP_LOGE(TAG, "Text too large to save in queue");
         return;
     }
-    if (xQueueSend(password_queue, text, pdMS_TO_TICKS(500)) != pdPASS) {
+
+    /* Copy into a full PASSWORD_ITEM_SIZE buffer so xQueueSend never over-reads */
+    char item[PASSWORD_ITEM_SIZE] = { 0 };
+    memcpy(item, text, len);
+
+    if (xQueueSend(password_queue, item, pdMS_TO_TICKS(500)) != pdPASS) {
         ESP_LOGE(TAG, "Failed to enqueue password for saving");
     }
 }
