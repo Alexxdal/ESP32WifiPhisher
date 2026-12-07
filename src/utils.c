@@ -1,4 +1,5 @@
 #include <string.h>
+#include <esp_chip_info.h>
 #include <esp_log.h>
 #include "oui_database.h"
 #include "utils.h"
@@ -324,4 +325,24 @@ bool wifi_is_valid_channel(uint8_t channel)
     }
 #endif
     return false;
+}
+
+
+const char* get_chip_model_str(void)
+{
+    esp_chip_info_t info;
+    esp_chip_info(&info);
+    switch (info.model) {
+        case CHIP_ESP32S2:  return "ESP32-S2";
+        case CHIP_ESP32S3:  return "ESP32-S3";
+        case CHIP_ESP32C3:  return "ESP32-C3";
+        case CHIP_ESP32C5:  return "ESP32-C5";
+        case CHIP_ESP32C6:  return "ESP32-C6";
+        case CHIP_ESP32H2:  return "ESP32-H2";
+        case CHIP_ESP32P4:  return "ESP32-P4";
+        case CHIP_ESP32C61: return "ESP32-C61";
+        case CHIP_ESP32H21: return "ESP32-H21";
+        case CHIP_ESP32H4:  return "ESP32-H4";
+        default:            return "ESP32";
+    }
 }

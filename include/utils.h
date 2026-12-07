@@ -144,4 +144,12 @@ const char* resolve_mac_oui(const uint8_t mac[6]);
  */
 bool wifi_is_valid_channel(uint8_t channel);
 
+
+/**
+ * @brief Get the chip model string
+ * 
+ * @return const char* 
+ */
+const char* get_chip_model_str(void);
+
 #endif
