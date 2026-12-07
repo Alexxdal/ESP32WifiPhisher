@@ -217,7 +217,7 @@ static const char* get_deauth_name_str(deauther_attack_type_t t) {
         case DEAUTHER_ATTACK_WPA3_SAE_FLOOD: return "WPA3 SAE";
         case DEAUTHER_ATTACK_PMF_DOWNGRADE: return "PMF DWNGRD";
         case DEAUTHER_ATTACK_NAV_ABUSE: return "NAV ABUSE";
-        case DEAUTHER_ATTACK_BEACON_SPAM: return "BCON SPAM";
+        case DEAUTHER_ATTACK_BEACON_SPAM: return "BCON MANIPULATION";
         default: return "UNKNOWN";
     }
 }
