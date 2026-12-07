@@ -16,6 +16,7 @@
 #include "cjson_pool.h"
 #include "displayMng.h"
 #include "whitelist.h"
+#include "node.h"
 
 #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
     #include "esp_wifi_usb.h"
@@ -124,16 +125,34 @@ void app_main()
         fatal_error_handler();
     }
 
-    /* Start wifi AP */
-    wifi_start_softap();
+    /* Start UDP cluster: chooses probe-task (master) or listener (slave) based on role */
+    if (node_cluster_init() != ESP_OK) {
+        ESP_LOGE(TAG, "node_cluster_init failed");
+    }
+
+    /* Startup mode for master or slave */
+    node_config_t node_config = get_node_config();
+    if( node_config.role == NODE_ROLE_MASTER )
+    {
+        ESP_LOGI(TAG, "Node role: MASTER");
+        /* Start wifi AP */
+        wifi_start_softap();
+        /* Start web server */
+        http_server_start();
+    }
+    else
+    {
+        ESP_LOGI(TAG, "Node role: SLAVE");
+        esp_wifi_set_mode(WIFI_MODE_STA);
+        /* Connect to master */
+        wifi_connect(node_config.master_ssid, node_config.master_password);
+    }
 
     /* Init Cardputer display (no-op on every other target, see displayMng.c) */
     if (display_init() != ESP_OK) {
         ESP_LOGW(TAG, "Display init failed, continuing without it");
     }
 
-    /* Start web server */
-    http_server_start();
 
     /* Config wdt */
     uint32_t idle_core_mask = (1 << portNUM_PROCESSORS) - 1; // Mask for single and dual core processors

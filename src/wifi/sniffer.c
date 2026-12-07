@@ -1039,9 +1039,7 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
         req.need_free = true;
         req.frame_type = WS_TX_FRAME; 
         
-        if(ws_send_broadcast_to_queue(&req) != ESP_OK) {
-            cJSON_free(json);
-        }
+        ws_send_broadcast_to_queue(&req);
     }
 }
 

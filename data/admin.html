@@ -653,6 +653,11 @@
                 <span data-i18n="whitelist_menu">Whitelist</span>
             </div>
 
+            <div class="menu-item" onclick="showView('view-slaves', this)">
+                <svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>
+                <span data-i18n="slave_nodes">Slave Nodes</span>
+            </div>
+
             <div class="menu-item" onclick="showView('view-handshakes', this)">
                 <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg> 
                 <span data-i18n="captured_handshakes">Captured Handshake</span>
@@ -709,6 +714,14 @@
                     <span style="font-weight: bold; font-size: 0.75rem;">USB WIFI</span>
                 </div>
             </div>
+        </div>
+
+        <!-- CLUSTER NODE SELECTOR BAR -->
+        <div id="cluster-node-bar" style="display:none; background:#111; border-bottom:1px solid var(--border); padding:8px 25px; gap:8px; align-items:center; overflow-x:auto; flex-wrap:nowrap;">
+            <span style="font-size:0.7rem; color:#666; font-weight:bold; letter-spacing:1px; text-transform:uppercase; margin-right:4px; white-space:nowrap;">
+                ACTIVE NODE:
+            </span>
+            <div id="cluster-node-tabs" style="display:flex; gap:8px; align-items:center;"></div>
         </div>
 
         <div id="toast" class="toast">Notification Message</div>
@@ -1535,6 +1548,115 @@
             </div>
         </div>
 
+        <!-- SLAVE NODES MANAGEMENT -->
+        <div id="view-slaves" class="view-container">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:15px; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
+                <h2 style="border:none; padding:0; margin:0;" data-i18n="slave_nodes_title">Cluster & Slave Nodes</h2>
+                <div id="node-role-badge" style="background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); padding:5px 12px; border-radius:4px; font-size:0.8rem; font-weight:bold; letter-spacing:1px;">
+                    ROLE: MASTER NODE
+                </div>
+            </div>
+
+            <!-- SEZIONE A: CONFIGURAZIONE RUOLO (MASTER <-> SLAVE) -->
+            <div class="card" style="border-top: 3px solid #00bcd4;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <div class="stat-label" style="margin:0; color:#00bcd4;">NODE ROLE CONFIGURATION</div>
+                    <span id="local-chip-info" style="font-family:monospace; font-size:0.8rem; color:#aaa;">Local Chip: --</span>
+                </div>
+
+                <!-- Pannello visibile quando il dispositivo attuale è MASTER -->
+                <div id="role-master-panel">
+                    <p style="font-size:0.85rem; color:#aaa; margin-top:5px;">
+                        Configure this ESP32 as a <strong>Slave Node</strong> to connect it to an existing Master hotspot.
+                    </p>
+
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:15px;">
+                        <div>
+                            <label style="margin-top:0;">SLAVE NODE NAME</label>
+                            <input type="text" id="slave-node-name" placeholder="e.g. Node-CH01" maxlength="24">
+                        </div>
+                        <div>
+                            <label style="margin-top:0;">MASTER HOTSPOT SSID</label>
+                            <div style="display:flex; gap:6px;">
+                                <input type="text" id="slave-master-ssid" placeholder="ESP32WifiPhisher">
+                                <button type="button" class="secondary" onclick="scanForMasterAp()" style="padding:0 12px; margin:0; white-space:nowrap;" title="Scan nearby Master APs">SCAN</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label style="margin-top:0;">MASTER HOTSPOT PASSWORD</label>
+                            <input type="password" id="slave-master-pass" placeholder="Hotspot password">
+                        </div>
+                    </div>
+
+                    <!-- Select rapido popolato se si preme SCAN -->
+                    <div id="master-ap-picker-box" style="display:none; margin-bottom:15px;">
+                        <label style="margin-top:0; color:var(--accent);">SELECT DETECTED MASTER AP</label>
+                        <select id="master-ap-select" onchange="document.getElementById('slave-master-ssid').value = this.value;">
+                            <option value="">-- Select AP --</option>
+                        </select>
+                    </div>
+
+                    <div style="padding: 12px; background: rgba(255, 171, 64, 0.08); border-left: 3px solid #ffab40; color: #ccc; font-size: 0.8rem; margin-bottom: 15px;">
+                        <strong style="color:#ffab40;">NOTICE:</strong> Switching to Slave mode will disable this device's local Access Point and reboot it. To revert back to Master mode later, remove it from the Master's dashboard or hold the physical <strong>BOOT button for 5 seconds</strong> (or reset NVS).
+                    </div>
+
+                    <div class="btn-group" style="margin-top:0;">
+                        <button onclick="switchToSlaveMode()">CONVERT TO SLAVE & REBOOT</button>
+                    </div>
+                </div>
+
+                <!-- Pannello visibile se ci si collega direttamente all'IP di una SLAVE -->
+                <div id="role-slave-panel" style="display:none;">
+                    <div style="padding: 15px; background: #121212; border: 1px solid #333; border-radius: 4px; margin-bottom: 15px;">
+                        <div style="font-size:0.9rem; color:white; font-weight:bold; margin-bottom:5px;">
+                            This device is currently operating as a SLAVE NODE (<span id="current-slave-name" style="color:var(--accent);">--</span>)
+                        </div>
+                        <div style="font-size:0.8rem; color:#888; font-family:monospace;">
+                            Connected Master SSID: <span id="connected-master-ssid" style="color:#ccc;">--</span> | Master IP: <span id="connected-master-ip" style="color:#ccc;">--</span>
+                        </div>
+                    </div>
+                    <div class="btn-group" style="margin-top:0;">
+                        <button class="danger" onclick="revertSelfToMaster()">DISCONNECT & REVERT TO MASTER</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEZIONE B: LISTA SLAVE CONNESSE (SOLO MASTER) -->
+            <div class="card" id="connected-slaves-card" style="padding:0; overflow-x:auto;">
+                <div style="padding:15px; background:#181818; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <span style="font-weight:bold; color:var(--accent); font-size: 0.85rem;">CONNECTED SLAVES</span>
+                        <span style="font-size:0.75rem; color:#888; margin-left:10px;">Active Nodes: <strong id="slaves-count" style="color:white;">0/14</strong></span>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button class="secondary" onclick="fetchSlaves()" style="padding:5px 12px; font-size:0.7rem; margin:0;">REFRESH</button>
+                        <button class="danger" onclick="removeAllSlaves()" style="padding:5px 12px; font-size:0.7rem; margin:0;">DETACH ALL (SET MASTER)</button>
+                    </div>
+                </div>
+
+                <table class="wifi-table" style="font-family: 'Courier New', monospace; font-size: 0.82rem;">
+                    <thead style="background:#1e1e1e;">
+                        <tr>
+                            <th>Node Name / IP</th>
+                            <th>Chip Model</th>
+                            <th>State & ROC</th>
+                            <th>CH</th>
+                            <th>RSSI</th>
+                            <th>RAM</th>
+                            <th style="text-align:center;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="slaves-table-body">
+                        <tr>
+                            <td colspan="7" style="text-align:center; padding:25px; color:#666;">
+                                No slave nodes connected to this Master.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- SETTINGS -->
         <div id="view-settings" class="view-container">
             <h2 data-i18n="configuration_title">Configuration</h2>
@@ -1629,6 +1751,10 @@
             ADD_WHITELIST: 34,
             REMOVE_WHITELIST: 35,
             CLEAR_WHITELIST: 36,
+            GET_SLAVES: 37,
+            SET_NODE_ROLE: 38,
+            REMOVE_SLAVE: 39,
+            REMOVE_ALL_SLAVES: 40
         };
 
         // Stato globale
@@ -1637,6 +1763,7 @@
         let pendingRequests = new Map();
         let isConnected = false;
         let statusInterval = null;
+        let slaveUpdateInterval = null;
         let reconPollingInterval = null;
         let isReconRunning = false;
         let reconTarget = null;
@@ -1781,6 +1908,13 @@
                     if (typeof fetchReconDataCli === "function") fetchReconDataCli();
                 }
 
+                if (viewId === 'view-slaves') {
+                    fetchSlaves();
+                    if (slavesPollingInterval) clearInterval(slavesPollingInterval);
+                    slavesPollingInterval = setInterval(() => {
+                        if (document.getElementById('view-slaves').classList.contains('active')) fetchSlaves();
+                    }, 3000);
+                }
             } catch (err) {
                 console.error("Errore nel cambio vista:", err);
                 // Anche se c'è un errore, chiudiamo la sidebar per non bloccare l'utente
@@ -1991,10 +2125,12 @@
                 showToast("System Online");
                 if (statusInterval) clearInterval(statusInterval);
                 if (reconPollingInterval) clearInterval(reconPollingInterval);
+                if (slaveUpdateInterval) clearInterval(slaveUpdateInterval);
                 document.querySelector('.top-bar').style.borderBottom = "1px solid var(--border)";
                 
                 // Sincronizza subito lo stato dei pulsanti alla riconnessione
                 requestSystemStatus();
+                syncClusterSlaves();
                 if (snifferActive) {
                     sendCommand(CMD.START_PACKET_ANALYZER).catch(() => {});
                 }
@@ -2003,6 +2139,11 @@
                     if (document.hidden) return;
                     requestSystemStatus();
                 }, 5000);
+
+                slaveUpdateInterval = setInterval(() => {
+                    if (document.hidden) return;
+                    syncClusterSlaves();
+                }, 10000);
                 
                 // Alternate polling
                 reconPollingInterval = setInterval(() => {
@@ -2065,7 +2206,13 @@
                 if (!isConnected) { reject("WebSocket not connected"); return; }
                 const id = ++reqIdCounter;
                 pendingRequests.set(id, { resolve, reject });
-                const payload = JSON.stringify({ cmd: cmdId, req_id: id, ...params });
+
+                const finalParams = { ...params };
+                if (selectedNode !== 'master' && !LOCAL_ONLY_CMDS.has(cmdId) && !finalParams.target_node) {
+                    finalParams.target_node = selectedNode;
+                }
+
+                const payload = JSON.stringify({ cmd: cmdId, req_id: id, ...finalParams });
                 ws.send(payload);
                 setTimeout(() => {
                     if (pendingRequests.has(id)) {
@@ -2735,6 +2882,10 @@
         }
         
         async function startCapture() {
+            if (selectedNode !== 'master') {
+                showToast("Packet Analyzer live works on Master only (use Recon on Slaves)");
+                return;
+            }
             const type = parseInt(document.getElementById('sniff-type').value);
             const subtype = parseInt(document.getElementById('sniff-subtype').value);
             const channel = parseInt(document.getElementById('sniff-chan').value);
@@ -4023,6 +4174,294 @@
                     </tr>
                 `;
             }).join('');
+        }
+
+
+        // ==========================================
+        // SLAVES NODES
+        // ==========================================
+        let slavesPollingInterval = null;
+        let selectedNode = 'master';
+        let cachedSlaves = [];
+
+        const LOCAL_ONLY_CMDS = new Set([
+            CMD.SET_AP_SETTINGS,
+            CMD.GET_AP_SETTINGS,
+            CMD.GET_SLAVES,
+            CMD.SET_NODE_ROLE,
+            CMD.REMOVE_SLAVE,
+            CMD.REMOVE_ALL_SLAVES
+        ]);
+
+        function selectClusterNode(nodeId) {
+            selectedNode = nodeId;
+            renderClusterNodeBar();
+
+            const nodeLabel = nodeId === 'master'
+                ? 'MASTER'
+                : (cachedSlaves.find(s => s.ip === nodeId)?.name || nodeId);
+
+            showToast(`Target Node: ${nodeLabel}`);
+            log(`Switched active execution node to: ${nodeLabel}`, 'info');
+
+            // Aggiorna subito lo stato e le tabelle della vista corrente per il nodo scelto
+            requestSystemStatus();
+            if (document.getElementById('view-recon').classList.contains('active')) {
+                fetchReconDataAp();
+                fetchReconDataCli();
+            } else if (document.getElementById('view-ble').classList.contains('active')) {
+                fetchBleDevices();
+            } else if (document.getElementById('view-whitelist').classList.contains('active')) {
+                fetchWhitelist();
+            } else if (document.getElementById('view-passwords').classList.contains('active')) {
+                fetchPasswords();
+            }
+        }
+
+        function renderClusterNodeBar() {
+            const bar = document.getElementById('cluster-node-bar');
+            const container = document.getElementById('cluster-node-tabs');
+            if (!bar || !container) return;
+
+            if (!cachedSlaves || cachedSlaves.length === 0) {
+                bar.style.display = 'none';
+                selectedNode = 'master';
+                return;
+            }
+
+            // Se la slave selezionata si è disconnessa, torna su master
+            if (selectedNode !== 'master' && !cachedSlaves.some(s => s.ip === selectedNode)) {
+                selectedNode = 'master';
+            }
+
+            bar.style.display = 'flex';
+
+            const makeTab = (id, label, sub, isActive, accentColor = 'var(--accent)') => {
+                const bg = isActive ? 'rgba(0, 230, 118, 0.14)' : '#1a1a1a';
+                const border = isActive ? accentColor : '#333';
+                const textColor = isActive ? '#fff' : '#999';
+                return `
+                    <button type="button" onclick="selectClusterNode('${id}')"
+                        style="padding:6px 12px; margin:0; font-size:0.75rem; border-radius:4px;
+                            background:${bg}; border:1px solid ${border}; color:${textColor};
+                            display:flex; align-items:center; gap:6px; white-space:nowrap; text-transform:none;">
+                        <span style="width:7px; height:7px; border-radius:50%; background:${isActive ? accentColor : '#555'}; display:inline-block;"></span>
+                        <strong style="letter-spacing:0.5px;">${escapeHtml(label)}</strong>
+                        ${sub ? `<span style="font-size:0.68rem; color:#777; font-family:monospace;">(${escapeHtml(sub)})</span>` : ''}
+                    </button>
+                `;
+            };
+
+            let html = makeTab('master', 'Master', 'Local', selectedNode === 'master', 'var(--accent)');
+            cachedSlaves.forEach((s, idx) => {
+                const name = s.name || `Slave-${idx + 1}`;
+                const sub = `CH ${s.ch || '?'} · ${s.state || 'IDLE'}`;
+                html += makeTab(s.ip, name, sub, selectedNode === s.ip, '#00bcd4');
+            });
+
+            container.innerHTML = html;
+        }
+
+        async function syncClusterSlaves() {
+            if (!isConnected) return;
+            try {
+                const res = await sendCommand(CMD.GET_SLAVES);
+                if (!res.is_slave && Array.isArray(res.slaves)) {
+                    cachedSlaves = res.slaves;
+                    renderClusterNodeBar();
+                }
+            } catch (e) { /* silenzioso */ }
+        }
+
+        function getChipBadge(chipStr) {
+            const c = (chipStr || 'ESP32').toUpperCase();
+            let color = '#aaa';
+            if (c.includes('S3')) color = '#00e676';       // Verde neon
+            else if (c.includes('S2')) color = '#00bcd4';  // Ciano
+            else if (c.includes('C3')) color = '#ffab40';  // Arancione
+            else if (c.includes('C6')) color = '#e040fb';  // Viola
+
+            return `<span style="background:rgba(255,255,255,0.05); color:${color}; border:1px solid ${color}; padding:2px 7px; border-radius:3px; font-size:0.72rem; font-weight:bold;">${escapeHtml(c)}</span>`;
+        }
+
+        function getSlaveStateBadge(state, rocActive) {
+            const st = (state || 'IDLE').toUpperCase();
+            if (rocActive || st.includes('ROC') || st.includes('SNIFF') || st.includes('ATTACK')) {
+                return `<span style="background:rgba(255, 82, 82, 0.15); color:var(--danger); border:1px solid var(--danger); padding:2px 7px; border-radius:3px; font-size:0.72rem; font-weight:bold;">● ${escapeHtml(st)}</span>`;
+            }
+            return `<span style="background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); padding:2px 7px; border-radius:3px; font-size:0.72rem; font-weight:bold;">● ${escapeHtml(st)}</span>`;
+        }
+
+        async function fetchSlaves() {
+            try {
+                const res = await sendCommand(CMD.GET_SLAVES);
+                
+                // Aggiorna info ruolo locale del dispositivo a cui siamo connessi
+                const isSlave = Boolean(res.is_slave);
+                const roleBadge = document.getElementById('node-role-badge');
+                const masterPanel = document.getElementById('role-master-panel');
+                const slavePanel = document.getElementById('role-slave-panel');
+                const slavesCard = document.getElementById('connected-slaves-card');
+
+                if (res.local_chip) {
+                    document.getElementById('local-chip-info').innerText = `Local Chip: ${res.local_chip}`;
+                }
+
+                if (isSlave) {
+                    roleBadge.innerText = `ROLE: SLAVE (${res.node_name || 'NODE'})`;
+                    roleBadge.style.color = '#00bcd4';
+                    roleBadge.style.borderColor = '#00bcd4';
+                    roleBadge.style.background = 'rgba(0, 188, 212, 0.12)';
+                    masterPanel.style.display = 'none';
+                    slavePanel.style.display = 'block';
+                    slavesCard.style.display = 'none';
+
+                    document.getElementById('current-slave-name').innerText = res.node_name || 'Unnamed';
+                    document.getElementById('connected-master-ssid').innerText = res.master_ssid || '--';
+                    document.getElementById('connected-master-ip').innerText = res.master_ip || '--';
+                    return;
+                } else {
+                    roleBadge.innerText = 'ROLE: MASTER NODE';
+                    roleBadge.style.color = 'var(--accent)';
+                    roleBadge.style.borderColor = 'var(--accent)';
+                    roleBadge.style.background = 'var(--accent-dim)';
+                    masterPanel.style.display = 'block';
+                    slavePanel.style.display = 'none';
+                    slavesCard.style.display = 'block';
+                }
+
+                const slaves = Array.isArray(res.slaves) ? res.slaves : [];
+                cachedSlaves = slaves;
+                renderClusterNodeBar();
+                document.getElementById('slaves-count').innerText = `${slaves.length}/14`;
+
+                const tbody = document.getElementById('slaves-table-body');
+                if (slaves.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:25px; color:#666;">No slave nodes connected to this Master.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = slaves.map(s => {
+                    const rssiColor = s.rssi > -65 ? '#00e676' : (s.rssi > -80 ? '#ffab40' : '#ff5252');
+                    const ramColor = s.ram > 85 ? 'var(--danger)' : '#ccc';
+                    const safeId = escapeHtml(s.id || s.mac);
+                    const safeName = escapeHtml(s.name || 'Slave-Node');
+
+                    return `
+                        <tr>
+                            <td>
+                                <div style="color:white; font-weight:bold;">${safeName}</div>
+                                <div style="color:#777; font-size:0.72rem;">${escapeHtml(s.ip)} · ${escapeHtml(s.mac)}</div>
+                            </td>
+                            <td>${getChipBadge(s.chip)}</td>
+                            <td>${getSlaveStateBadge(s.state, s.roc_active)}</td>
+                            <td style="color:#fff; font-weight:bold;">CH ${s.ch || '--'}</td>
+                            <td style="color:${rssiColor}; font-weight:bold;">${s.rssi} dBm</td>
+                            <td style="color:${ramColor};">${s.ram}%</td>
+                            <td style="text-align:center;">
+                                <button class="danger" style="padding:5px 10px; font-size:0.7rem; margin:0;"
+                                        onclick="removeSlave('${safeId}', '${safeName}')">
+                                    REMOVE (SET MASTER)
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                console.warn("Error fetching slaves:", e);
+            }
+        }
+
+        async function scanForMasterAp() {
+            showToast("Scanning for Master APs...");
+            try {
+                const res = await sendCommand(CMD.WIFI_SCAN);
+                const networks = res.data || [];
+                const box = document.getElementById('master-ap-picker-box');
+                const sel = document.getElementById('master-ap-select');
+                sel.innerHTML = '<option value="">-- Select Detected AP --</option>';
+
+                networks.filter(n => n.ssid && n.ssid.trim() !== "").forEach(n => {
+                    const opt = document.createElement('option');
+                    opt.value = n.ssid;
+                    opt.innerText = `${n.ssid} (CH ${n.channel}, ${n.signal} dBm)`;
+                    sel.appendChild(opt);
+                });
+                box.style.display = 'block';
+            } catch (e) {
+                showToast("Scan failed");
+            }
+        }
+
+        async function switchToSlaveMode() {
+            const name = document.getElementById('slave-node-name').value.trim() || 'Slave-Node';
+            const ssid = document.getElementById('slave-master-ssid').value.trim();
+            const password = document.getElementById('slave-master-pass').value;
+
+            if (!ssid) {
+                showToast("Insert Master Hotspot SSID!");
+                return;
+            }
+
+            const msg = `Convert this device into SLAVE "${name}" and connect to "${ssid}"?\n\n` +
+                        `WARNING: Its local AP will turn off and it will reboot.\n` +
+                        `To restore Master mode later, remove it from the Master UI or hold the BOOT button for 5s.`;
+
+            if (!confirm(msg)) return;
+
+            try {
+                await sendCommand(CMD.SET_NODE_ROLE, {
+                    role: 'slave',
+                    name: name,
+                    ssid: ssid,
+                    password: password
+                });
+                showToast("Saved! Rebooting into Slave Mode...");
+                log(`Device switching to SLAVE (${name}) -> Target AP: ${ssid}`, "warning");
+            } catch (e) {
+                showToast("Command sent (device rebooting)");
+            }
+        }
+
+        async function removeSlave(slaveId, slaveName) {
+            if (!confirm(`Detach "${slaveName}" and revert it back to standalone MASTER mode?`)) return;
+
+            try {
+                const res = await sendCommand(CMD.REMOVE_SLAVE, { id: slaveId });
+                if (res.status === 'ok') {
+                    showToast(`${slaveName} reverted to Master!`);
+                    log(`Sent SET_MASTER command to ${slaveName} (${slaveId})`, "success");
+                    fetchSlaves();
+                } else {
+                    showToast(res.message || "Error removing slave");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function removeAllSlaves() {
+            if (!confirm("Detach ALL connected slaves and revert them to standalone MASTER mode?")) return;
+
+            try {
+                const res = await sendCommand(CMD.REMOVE_ALL_SLAVES);
+                if (res.status === 'ok') {
+                    showToast("All slaves reverted to Master!");
+                    fetchSlaves();
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function revertSelfToMaster() {
+            if (!confirm("Disconnect from Master and reboot this device as standalone MASTER?")) return;
+            try {
+                await sendCommand(CMD.SET_NODE_ROLE, { role: 'master' });
+                showToast("Reverting to Master & Rebooting...");
+            } catch (e) {
+                showToast("Rebooting into Master mode...");
+            }
         }
 
         // ==========================================

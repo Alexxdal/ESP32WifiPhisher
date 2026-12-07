@@ -2,6 +2,7 @@
 #define _SERVER_H
 
 #include <esp_http_server.h>
+#include <lwip/sockets.h>
 
 typedef enum 
 {
@@ -10,6 +11,15 @@ typedef enum
     PLUGIN_UPDATE,
     OAUTH_LOGIN
 } attack_scheme_t;
+
+
+/**
+ * @brief API transport type
+ */
+typedef enum {
+    API_TRANSPORT_WS  = 0,
+    API_TRANSPORT_UDP = 1
+} api_transport_t;
 
 
 #define WS_FRAME_BUFFER_SIZE 1024
@@ -33,9 +43,19 @@ typedef enum {
  * @param payload Payload to send
  */
 typedef struct {
+    api_transport_t transport;
     ws_frame_type_t frame_type;
+
+    /* WebSocket Fields */
     httpd_handle_t hd;
     int fd;
+
+    /* UDP Fields */
+    int udp_sock;
+    struct sockaddr_in udp_addr;
+    socklen_t udp_addr_len;
+
+    /* Payload & Request ID */
     uint32_t req_id;
     size_t len;
     char *payload;

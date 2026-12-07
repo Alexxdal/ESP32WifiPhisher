@@ -3,6 +3,7 @@
 #include <esp_log.h>
 #include <cJSON.h>
 #include <stdarg.h>
+#include <esp_chip_info.h>
 #include "mbedtls/base64.h"
 #include "utils.h"
 #include "config.h"
@@ -24,6 +25,8 @@
 #include "bleMng.h"
 #include "ble_spam.h"
 #include "whitelist.h"
+#include "config.h"
+#include "node.h"
 #include <libwifi.h>
 
 
@@ -68,30 +71,43 @@ static void shutdown_task(void *pvParameter)
 }
 
 
+static esp_err_t api_dispatch_reply(ws_frame_req_t *req, char *payload)
+{
+    if (payload == NULL) return ESP_FAIL;
+
+    if (req->transport == API_TRANSPORT_UDP) {
+        int sent = sendto(req->udp_sock, payload, strlen(payload), 0,
+                          (struct sockaddr *)&req->udp_addr, req->udp_addr_len);
+        cJSON_free(payload);
+        return (sent < 0) ? ESP_FAIL : ESP_OK;
+    }
+
+    ws_frame_req_t cmd = {0};
+    cmd.transport = API_TRANSPORT_WS;
+    cmd.hd        = req->hd;
+    cmd.fd        = req->fd;
+    cmd.req_id    = req->req_id;
+    cmd.payload   = payload;
+    cmd.len       = strlen(payload);
+    cmd.need_free = true;
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(payload);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
 static void api_send_status_frame(ws_frame_req_t *req, const char* status, const char *message)
 {
     cJSON *root = cJSON_CreateObject();
     if (root == NULL) return;
-
     cJSON_AddNumberToObject(root, "req_id", req->req_id);
     cJSON_AddStringToObject(root, "status", status);
     cJSON_AddStringToObject(root, "message", message);
-
     char *payload = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (payload == NULL) return;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = payload;
-    cmd.len = strlen(payload);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(payload);
-    }
+    api_dispatch_reply(req, payload);
 }
 
 
@@ -137,7 +153,7 @@ static esp_err_t api_get_status(ws_frame_req_t *req)
     cJSON_AddBoolToObject(root, "deauth_running", is_deauth_running);
     cJSON_AddBoolToObject(root, "karma_running", is_karma_running);
     bool en = false;
-    ESP_ERROR_CHECK(esp_wifi_get_promiscuous(&en));
+    if (esp_wifi_get_promiscuous(&en) != ESP_OK) en = false;
     cJSON_AddBoolToObject(root, "sniffer_running", en);
 
     // Wifi connection status
@@ -195,26 +211,23 @@ static esp_err_t api_get_status(ws_frame_req_t *req)
         cJSON_AddStringToObject(root, "gateway", gw_str);
     }
 
+    // Chip info
+    cJSON_AddStringToObject(root, "chip", get_chip_model_str());
+
+    // Node role
+    node_config_t node_config = get_node_config();
+    cJSON_AddNumberToObject(root, "node_role", (uint32_t)node_config.role);
+    cJSON_AddStringToObject(root, "node_name", node_config.slave_id);
+
+    uint8_t prim = 0; wifi_second_chan_t sec;
+    if (esp_wifi_get_channel(&prim, &sec) == ESP_OK) cJSON_AddNumberToObject(root, "node_ch", prim);
+    wifi_ap_record_t aprec;
+    if (esp_wifi_sta_get_ap_info(&aprec) == ESP_OK) cJSON_AddNumberToObject(root, "node_rssi", aprec.rssi);
+
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (json_response == NULL) {
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -262,29 +275,11 @@ static esp_err_t api_get_recon_data_aps(ws_frame_req_t *req)
         cJSON_AddItemToArray(aps_array, row);
     }
 
-    // 5. Stampa il JSON e libera IMMEDIATAMENTE le strutture per ridare ossigeno alla RAM
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     free(recon_aps);
-
-    if (json_response == NULL) {
-        ESP_LOGE(TAG, "cJSON Print Failed! JSON too large for available Heap.");
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -366,25 +361,8 @@ static esp_err_t api_get_recon_data_clients(ws_frame_req_t *req)
     cJSON_Delete(root);
     free(recon_clients);
     free(recon_probes);
-
-    if (json_response == NULL) {
-        ESP_LOGE(TAG, "cJSON Print Failed! JSON too large for available Heap.");
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -426,26 +404,11 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
     cJSON_AddNumberToObject(root, "channel", channel);
     cJSON_AddNumberToObject(root, "tx_rate", tx_rate);
     cJSON_AddNumberToObject(root, "hidden_ssid", hidden_ssid);
+
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (!json_response) {
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -589,20 +552,7 @@ static esp_err_t api_wifi_scan(ws_frame_req_t *req)
     if (!json) {
         return ESP_ERR_NO_MEM;
     }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json; 
-    cmd.len = strlen(json);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    return api_dispatch_reply(req, json);
 }
 
 
@@ -675,21 +625,8 @@ static esp_err_t api_get_evlitwin_target(ws_frame_req_t *req)
 
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (!json_response) return ESP_FAIL;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -757,22 +694,8 @@ static esp_err_t api_get_passwords(ws_frame_req_t *req)
 
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (!json_response) return ESP_FAIL;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-    
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -825,20 +748,7 @@ static esp_err_t api_get_karma_probes(ws_frame_req_t *req)
     cJSON_Delete(root);
 
     if (!json) return ESP_FAIL;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json;
-    cmd.len = strlen(json);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    return api_dispatch_reply(req, json);
 }
 
 
@@ -1281,15 +1191,8 @@ static esp_err_t api_download_handshake(ws_frame_req_t *req)
         cJSON_Delete(root);
         free(b64_buf);
  
-        if (json_resp) {
-            ws_frame_req_t cmd;
-            cmd.hd = req->hd; cmd.fd = req->fd;
-            cmd.payload = json_resp; cmd.len = strlen(json_resp);
-            cmd.need_free = true;
-            if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-                cJSON_free(json_resp);
-            }
-        }
+        if (json_resp == NULL) return ESP_FAIL;
+        return api_dispatch_reply(req, json_resp);
     }
     free(pcap);
     
@@ -1326,24 +1229,11 @@ static esp_err_t api_get_wifi_last_credentials(ws_frame_req_t *req)
     cJSON_AddStringToObject(root, "type", "last_wifi_credentials");
     cJSON_AddStringToObject(root, "ssid", ssid);
     cJSON_AddStringToObject(root, "password", password);
+    
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (!json_response) return ESP_FAIL;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -1628,23 +1518,8 @@ static esp_err_t api_start_host_scan(ws_frame_req_t *req)
 
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-    if (!json_response) {
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -1684,24 +1559,8 @@ static esp_err_t api_start_port_scan_single(ws_frame_req_t *req)
 
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-
-    if (!json_response) {
-        return ESP_FAIL;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -1796,21 +1655,8 @@ static esp_err_t api_get_ble_devices(ws_frame_req_t *req)
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     free(devices);
-
     if (json_response == NULL) return ESP_FAIL;
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json_response;
-    cmd.len = strlen(json_response);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    return ESP_OK;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -1932,24 +1778,8 @@ static esp_err_t api_get_scanned_ap(ws_frame_req_t *req)
     char *json = cJSON_PrintUnformatted(response_obj);
     if (scan_results) free(scan_results);
     cJSON_Delete(response_obj);
-
-    if (!json) {
-        return ESP_ERR_NO_MEM;
-    }
-
-    ws_frame_req_t cmd;
-    cmd.hd = req->hd;
-    cmd.fd = req->fd;
-    cmd.payload = json;
-    cmd.len = strlen(json);
-    cmd.need_free = true;
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json);
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    if (json == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json);
 }
 
 
@@ -1983,21 +1813,8 @@ static esp_err_t api_get_whitelist(ws_frame_req_t *req)
 
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
-    if (!json_response) return ESP_FAIL;
-
-    ws_frame_req_t cmd = {
-        .hd = req->hd,
-        .fd = req->fd,
-        .payload = json_response,
-        .len = strlen(json_response),
-        .need_free = true
-    };
-
-    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(json_response);
-        return ESP_FAIL;
-    }
-    return ESP_OK;
+    if (json_response == NULL) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
 }
 
 
@@ -2101,6 +1918,132 @@ static esp_err_t api_clear_whitelist(ws_frame_req_t *req)
 }
 
 
+static esp_err_t api_get_slaves(ws_frame_req_t *req)
+{
+    node_config_t cfg = get_node_config();
+    bool is_slave = (cfg.role == NODE_ROLE_SLAVE);
+
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_ERR_NO_MEM;
+
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "slaves_list");
+    cJSON_AddBoolToObject(root, "is_slave", is_slave);
+    cJSON_AddStringToObject(root, "local_chip", get_chip_model_str());
+    cJSON_AddStringToObject(root, "node_name", cfg.slave_id[0] ? cfg.slave_id : "Master");
+
+    if (is_slave) {
+        cJSON_AddStringToObject(root, "master_ssid", cfg.master_ssid);
+        if (networking_has_ip()) {
+            esp_netif_ip_info_t *ip_info = networking_get_ip_info();
+            char gw_str[16];
+            snprintf(gw_str, sizeof(gw_str), IPSTR, IP2STR(&ip_info->gw));
+            cJSON_AddStringToObject(root, "master_ip", gw_str);
+        }
+        cJSON_AddArrayToObject(root, "slaves");
+    } else {
+        cJSON *raw_slaves = node_query_all_slaves_live();
+        cJSON *item = NULL;
+        cJSON_ArrayForEach(item, raw_slaves) {
+            cJSON *j_nname = cJSON_GetObjectItemCaseSensitive(item, "node_name");
+            const char *sname = (cJSON_IsString(j_nname) && j_nname->valuestring[0])
+                                ? j_nname->valuestring : "Slave-Node";
+            cJSON_AddStringToObject(item, "name", sname);
+
+            cJSON *j_nch = cJSON_GetObjectItemCaseSensitive(item, "node_ch");
+            if (cJSON_IsNumber(j_nch)) {
+                cJSON_AddNumberToObject(item, "ch", cJSON_GetNumberValue(j_nch));
+            }
+
+            cJSON *j_nrssi = cJSON_GetObjectItemCaseSensitive(item, "node_rssi");
+            if (cJSON_IsNumber(j_nrssi)) {
+                cJSON_AddNumberToObject(item, "rssi", cJSON_GetNumberValue(j_nrssi));
+            }
+
+            bool et  = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "et_running"));
+            bool dea = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "deauth_running"));
+            bool kar = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "karma_running"));
+            bool sni = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "sniffer_running"));
+
+            const char *state_str = "IDLE";
+            if (et)       state_str = "EVIL TWIN";
+            else if (dea) state_str = "DEAUTH";
+            else if (kar) state_str = "KARMA";
+            else if (sni) state_str = "SNIFFING";
+
+            cJSON_AddStringToObject(item, "state", state_str);
+            cJSON_AddBoolToObject(item, "roc_active", (et || dea || kar || sni));
+        }
+        cJSON_AddItemToObject(root, "slaves", raw_slaves);
+    }
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+    return api_dispatch_reply(req, json_response);
+}
+
+
+static esp_err_t api_set_node_role(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) { api_send_status_frame(req, "error", "Invalid JSON"); return ESP_FAIL; }
+    cJSON *j_role = cJSON_GetObjectItemCaseSensitive(json, "role");
+    const char *role = cJSON_IsString(j_role) ? j_role->valuestring : "master";
+
+    if (strcmp(role, "slave") == 0) {
+        cJSON *jn = cJSON_GetObjectItemCaseSensitive(json, "name");
+        cJSON *js = cJSON_GetObjectItemCaseSensitive(json, "ssid");
+        cJSON *jp = cJSON_GetObjectItemCaseSensitive(json, "password");
+        if (!cJSON_IsString(js) || js->valuestring[0] == '\0') {
+            cJSON_Delete(json); 
+            api_send_status_frame(req, "error", "Missing master SSID"); 
+            return ESP_FAIL;
+        }
+        set_node_config(NODE_ROLE_SLAVE,
+                        cJSON_IsString(jn) ? jn->valuestring : "Slave-Node",
+                        js->valuestring,
+                        cJSON_IsString(jp) ? jp->valuestring : "");
+    } else {
+        set_node_config(NODE_ROLE_MASTER, NULL, NULL, NULL);
+    }
+    cJSON_Delete(json);
+
+    api_send_status_frame(req, "ok", "Node role updated, rebooting...");
+    TimerHandle_t t = xTimerCreate("role_reboot", pdMS_TO_TICKS(1500), pdFALSE, NULL, delayed_restart_timer_cb);
+    if (t) xTimerStart(t, 0); else esp_restart();
+    return ESP_OK;
+}
+
+
+static esp_err_t api_remove_slave(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) { 
+        api_send_status_frame(req, "error", "Invalid JSON"); 
+        return ESP_FAIL; 
+    }
+    cJSON *j_id = cJSON_GetObjectItemCaseSensitive(json, "id");
+
+    if (!cJSON_IsString(j_id)) { 
+        cJSON_Delete(json); api_send_status_frame(req, "error", "Missing slave id"); 
+        return ESP_FAIL; 
+    }
+    esp_err_t err = node_remove_slave_by_ip(j_id->valuestring);
+    cJSON_Delete(json);
+    api_send_status_frame(req, err == ESP_OK ? "ok" : "error", err == ESP_OK ? "Slave reverted to master" : "Failed to remove slave");
+    return err;
+}
+
+
+static esp_err_t api_remove_all_slaves(ws_frame_req_t *req)
+{
+    node_remove_all_slaves();
+    api_send_status_frame(req, "ok", "All slaves reverted to master");
+    return ESP_OK;
+}
+
+
 static const api_cmd_t api_cmd_list[] = {
     { API_GET_STATUS, api_get_status },
     { API_SET_AP_SETTINGS, api_admin_set_ap_settings },
@@ -2138,8 +2081,30 @@ static const api_cmd_t api_cmd_list[] = {
     { API_GET_WHITELIST, api_get_whitelist },
     { API_ADD_WHITELIST, api_add_whitelist },
     { API_REMOVE_WHITELIST, api_remove_whitelist },
-    { API_CLEAR_WHITELIST, api_clear_whitelist }
+    { API_CLEAR_WHITELIST, api_clear_whitelist },
+    { API_GET_SLAVES, api_get_slaves },
+    { API_SET_NODE_ROLE, api_set_node_role },
+    { API_REMOVE_SLAVE, api_remove_slave },
+    { API_REMOVE_ALL_SLAVES, api_remove_all_slaves },
 };
+
+
+static bool cmd_is_local_only(int cmd)
+{
+    switch (cmd) {
+        case API_SET_AP_SETTINGS:
+        case API_GET_AP_SETTINGS:
+        case API_GET_EVILTWIN_TARGET:
+        case API_CHECK_INPUT_PASSWORD:
+        case API_GET_SLAVES:
+        case API_SET_NODE_ROLE:
+        case API_REMOVE_SLAVE:
+        case API_REMOVE_ALL_SLAVES:
+            return true;
+        default:
+            return false;
+    }
+}
 
 
 void http_api_parse(ws_frame_req_t *req)
@@ -2165,6 +2130,40 @@ void http_api_parse(ws_frame_req_t *req)
     }
 
     int cmd = cJSON_GetNumberValue(jcmd);
+
+    /* --- ROUTING VERSO SLAVE SE SPECIFICATO "target_node" --- */
+    if (req->transport == API_TRANSPORT_WS && get_node_role() == NODE_ROLE_MASTER && !cmd_is_local_only(cmd)) {
+        cJSON *j_target = cJSON_GetObjectItemCaseSensitive(root, "target_node");
+        if (cJSON_IsString(j_target) &&
+            j_target->valuestring[0] != '\0' &&
+            strcmp(j_target->valuestring, "master") != 0) {
+
+            char target_ip[24];
+            strlcpy(target_ip, j_target->valuestring, sizeof(target_ip));
+
+            /* Rimuove target_node prima di inoltrare alla Slave */
+            cJSON_DeleteItemFromObjectCaseSensitive(root, "target_node");
+            char *fwd_payload = cJSON_PrintUnformatted(root);
+            cJSON_Delete(root);
+
+            if (!fwd_payload) {
+                api_send_status_frame(req, "error", "Out of memory");
+                return;
+            }
+
+            char *slave_reply = node_forward_command_to_slave(target_ip, fwd_payload, 10000);
+            cJSON_free(fwd_payload);
+
+            if (slave_reply) {
+                /* La Slave risponde già con il req_id originale: giriamo al WS */
+                api_dispatch_reply(req, slave_reply);
+            } else {
+                api_send_status_frame(req, "error", "Slave unreachable or timeout");
+            }
+            return;
+        }
+    }
+
     bool handled = false;
     for (size_t i = 0; i < sizeof(api_cmd_list) / sizeof(api_cmd_t); i++) {
         if (api_cmd_list[i].cmd == cmd) {
@@ -2209,7 +2208,5 @@ void ws_log(const char *level, const char *format, ...)
     cmd.len = strlen(payload);
     cmd.need_free = true;
 
-    if (ws_send_broadcast_to_queue(&cmd) != ESP_OK) {
-        cJSON_free(payload);
-    }
+    ws_send_broadcast_to_queue(&cmd);
 }

@@ -5,6 +5,7 @@
 #include <libwifi.h>
 #include "networking.h"
 #include "scanner.h"
+#include "node.h"
 
 
 static const char *TAG = "NETWORKING";
@@ -33,6 +34,9 @@ static void ip_event_handler(void* arg, esp_event_base_t event_base, int32_t eve
     {
         ip_event_ap_staipassigned_t* event = (ip_event_ap_staipassigned_t*) event_data;
         ESP_LOGI(TAG, "Client ("MACSTR") connected to AP with IP " IPSTR, MAC2STR(event->mac), IP2STR(&event->ip));
+        if (get_node_role() == NODE_ROLE_MASTER) {
+            node_register_candidate(event->ip.addr, event->mac);
+        }
     }
 }
 

@@ -193,7 +193,8 @@ static esp_err_t ws_handler(httpd_req_t *req)
         }
         buf[frame.len] = '\0';
 
-        ws_frame_req_t ws_req;
+        ws_frame_req_t ws_req = {0};
+        ws_req.transport = API_TRANSPORT_WS;
         ws_req.hd = req->handle;
         ws_req.fd = httpd_req_to_sockfd(req);
         ws_req.frame_type = WS_RX_FRAME;
@@ -373,21 +374,16 @@ esp_err_t ws_send_command_to_queue(ws_frame_req_t *_req)
 
 esp_err_t ws_send_broadcast_to_queue(ws_frame_req_t *_req)
 {
-    if (ws_frame_queue == NULL) {
-		ESP_LOGE(TAG, "Websocket frame queue is not initialized!");
-		return ESP_FAIL;
-	}
-
-	if (uxQueueSpacesAvailable(ws_frame_queue) == 0) {
+    if (ws_frame_queue == NULL || uxQueueSpacesAvailable(ws_frame_queue) == 0) {
+        if (_req->need_free && _req->payload) cJSON_free(_req->payload);
         return ESP_FAIL;
     }
 
-    _req->frame_type = WS_TX_FRAME;
-    
+	_req->frame_type = WS_TX_FRAME;
     if (xQueueSend(ws_frame_queue, _req, 0) != pdTRUE) {
-        return ESP_FAIL; 
+        if (_req->need_free && _req->payload) cJSON_free(_req->payload);
+        return ESP_FAIL;
     }
-
     return ESP_OK;
 }
 

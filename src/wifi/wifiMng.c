@@ -11,6 +11,7 @@
 #include "wifiMng.h"
 #include "nvs_keys.h"
 #include "utils.h"
+#include "node.h"
 
 #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
     #include "esp_wifi_usb.h"
@@ -134,12 +135,18 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base, int32_t e
     {
         wifi_event_ap_stadisconnected_t* event = (wifi_event_ap_stadisconnected_t*) event_data;
         ESP_LOGI(TAG, "Station ("MACSTR") disconnected from AP, AID=%d, reason=%d (%s)", MAC2STR(event->mac), event->aid, event->reason, wifi_deauth_reason_to_str(event->reason));
+        if (get_node_role() == NODE_ROLE_MASTER) {
+            node_unregister_by_mac(event->mac);
+        }
     }
     else if (event_id == WIFI_EVENT_STA_DISCONNECTED)
     {
         wifi_connected = false;
         wifi_event_sta_disconnected_t* event = (wifi_event_sta_disconnected_t*) event_data;
         ESP_LOGI(TAG, "Device disconnected from AP, reason=%d (%s)", event->reason, wifi_deauth_reason_to_str(event->reason));
+        if (get_node_role() == NODE_ROLE_SLAVE) {
+            esp_wifi_connect();
+        }
     }
     else if (event_id == WIFI_EVENT_STA_CONNECTED)
     {
@@ -387,6 +394,7 @@ void wifi_start_softap(void)
 
     wifi_config.ap.authmode = DEFAULT_WIFI_AUTH;
 
+
     esp_err_t cfg_err = esp_wifi_set_config(WIFI_IF_AP, &wifi_config);
     if (cfg_err != ESP_OK) {
         ESP_LOGE(TAG, "esp_wifi_set_config failed (%s), retrying with defaults", esp_err_to_name(cfg_err));
@@ -432,6 +440,7 @@ esp_err_t wifi_ap_clone(wifi_config_t *wifi_config, uint8_t *bssid)
         }
     }
 
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     esp_err_t err = esp_wifi_set_config(WIFI_IF_AP, wifi_config);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "wifi_ap_clone: set_config failed (%s)", esp_err_to_name(err));

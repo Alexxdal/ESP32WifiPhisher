@@ -63,4 +63,10 @@
  */
 #define WHITELIST_NVS_KEY "wl_data"
 
+
+/**
+ * @brief Key for storage on node configuration
+ */
+#define NODE_CONFIG_KEY "node_config"
+
 #endif
