@@ -238,7 +238,7 @@ void rtl8188_rx_task(void *arg)
         }
 
         while (xSemaphoreTake(sync_sem, pdMS_TO_TICKS(2000)) != pdTRUE) {
-            if (!g_wifi_usb_rx_task_should_run) break;
+            if (!g_wifi_usb_rx_task_should_run) continue;   /* wait for esp_wifi_usb_stop() to cancel it */
             stall_count++;
             ESP_LOGD(TAG, "No packets received for %lu s", (unsigned long)(stall_count * 2));
             rtl8188_dump_rx_state();
@@ -274,4 +274,3 @@ void rtl8188_rx_task(void *arg)
     ESP_LOGI(TAG, "RX task stopped");
     vTaskDelete(NULL);
 }
-
