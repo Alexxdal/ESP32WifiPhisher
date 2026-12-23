@@ -1,3 +1,67 @@
+name: Build & Deploy WebFlasher Binaries
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.env }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env:
+          - esp32
+          - esp32s2
+          - esp32s3
+          - esp32c3
+          - esp32c5
+          - esp32c6
+          - cardputer
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: ${{ runner.os }}-pio-${{ matrix.env }}-${{ hashFiles('platformio.ini', 'src/idf_component.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-${{ matrix.env }}-
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build firmware & merged binary
+        run: pio run -e ${{ matrix.env }}
+
+      - name: Verify merged binary
+        run: ls -lh dist/${{ matrix.env }}-merged.bin
+
+      - name: Upload merged binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.env }}
+          path: dist/${{ matrix.env }}-merged.bin
+          if-no-files-found: error
+          retention-days: 7
+
   deploy:
     name: Deploy to WebFlasher Server
     needs: build
