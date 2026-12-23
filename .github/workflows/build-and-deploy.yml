@@ -1,0 +1,84 @@
+  deploy:
+    name: Deploy to WebFlasher Server
+    needs: build
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+
+    steps:
+      - name: Checkout repository (for APP_VERSION)
+        uses: actions/checkout@v4
+
+      - name: Download all merged binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate WebFlasher manifests
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/v"):
+              version = ref.removeprefix("refs/tags/v")
+          else:
+              ini = Path("platformio.ini").read_text(encoding="utf-8")
+              m = re.search(r'APP_VERSION=\\"([^\\"]+)\\"', ini)
+              version = m.group(1) if m else "dev"
+
+          print(f"Generating manifests for version: {version}")
+
+          generic = {
+              "name": "ESP32WifiPhisher",
+              "version": version,
+              "new_install_prompt_erase": True,
+              "builds": [
+                  {"chipFamily": "ESP32",    "improv": False, "parts": [{"path": "dist/esp32-merged.bin",   "offset": 0}]},
+                  {"chipFamily": "ESP32-S2", "improv": False, "parts": [{"path": "dist/esp32s2-merged.bin", "offset": 0}]},
+                  {"chipFamily": "ESP32-S3", "improv": False, "parts": [{"path": "dist/esp32s3-merged.bin", "offset": 0}]},
+                  {"chipFamily": "ESP32-C3", "improv": False, "parts": [{"path": "dist/esp32c3-merged.bin", "offset": 0}]},
+                  {"chipFamily": "ESP32-C5", "improv": False, "parts": [{"path": "dist/esp32c5-merged.bin", "offset": 0}]},
+                  {"chipFamily": "ESP32-C6", "improv": False, "parts": [{"path": "dist/esp32c6-merged.bin", "offset": 0}]},
+              ],
+          }
+
+          cardputer = {
+              "name": "ESP32WifiPhisher (M5Stack Cardputer)",
+              "version": version,
+              "new_install_prompt_erase": True,
+              "builds": [
+                  {"chipFamily": "ESP32-S3", "improv": False, "parts": [{"path": "dist/cardputer-merged.bin", "offset": 0}]}
+              ],
+          }
+
+          Path("manifest-generic.json").write_text(json.dumps(generic, indent=2) + "\n", encoding="utf-8")
+          Path("manifest-cardputer.json").write_text(json.dumps(cardputer, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload manifests & binaries via SFTP
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.DEPLOY_HOST }}
+          SERVER_PORT: ${{ secrets.DEPLOY_PORT }}
+          SERVER_USER: ${{ secrets.DEPLOY_USER }}
+          REMOTE_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          PORT="${SERVER_PORT:-222}"
+          ssh-keyscan -p "$PORT" "$SERVER_HOST" >> ~/.ssh/known_hosts
+
+          sftp -i ~/.ssh/id_deploy -P "$PORT" -b - "${SERVER_USER}@${SERVER_HOST}" <<EOF
+          cd ${REMOTE_DIR}
+          put manifest-generic.json
+          put manifest-cardputer.json
+          cd dist
+          put dist/*-merged.bin
+          bye
+          EOF
