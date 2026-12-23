@@ -49,8 +49,20 @@ It runs across the ESP32 family (ESP32/S2/S3/C3/C5/C6 and the M5 Cardputer), sup
 - **Captured Credentials Log** — Every submitted phishing form is saved on-device and can be reviewed or exported from the admin dashboard.
 - **Handshake / PMKID Export** — Download any captured handshake (or PMKID-only capture) as a ready-to-use `.pcap` file, compatible with aircrack-ng and hashcat, directly from the web UI.
 
+### Bluetooth (BLE)
+
+- **BLE Sniffer & Device Identification** — Passive BLE advertisement scanner with vendor/OUI resolution, device classification (AirTag, Flipper, trackers, wearables), packet counters, and RSSI/MAC/name display filters.
+- **BLE Spam Attack** — Broadcast forged pairing advertisements targeting Apple, Samsung, Google Fast Pair, Microsoft Swift Pair, or randomized multi-vendor ecosystems.
+
+### USB / HID (ESP32-S2, ESP32-S3 & Cardputer)
+
+- **BadUSB Payloads (DuckyScript)** — Execute DuckyScript keystroke injection payloads over native USB-OTG (TinyUSB) with selectable IT/US keyboard layouts, 12 built-in prank and utility presets, `.txt`/`.ducky` file upload from the browser, and persistent script storage on SPIFFS (`/spiffs/badusb/`).
+- **Live HID Control** — Real-time remote keyboard and mouse over WebSocket: smartphone-style virtual keyboard (with modifier bar and fullscreen mode), physical PC keyboard forwarding, and a virtual touchpad supporting drag-to-move, double-tap left click, two-finger scroll, and mouse wheel.
+
 ### Quality of Life
 
+- **Target Whitelist (Fixed & Temp)** — Protect up to 10 persistent (NVS) and 10 temporary (RAM) MAC/BSSID, SSID, or Hostname entries from attacks.
+- **Hidden Management AP & Auto USB Role** — Option to hide the management AP SSID; on USB-OTG chips, the firmware probes for an RTL8188EU Wi-Fi dongle on boot and cleanly tears down the USB Host stack to enable USB HID if none is attached.
 - **Persistent Configuration** — AP SSID/password/channel/TX rate and the last-used Wi-Fi credentials are stored in flash and restored after reboot.
 - **Multi-language Web UI** — Admin dashboard and captive portal available in Italian, English, French, German, Spanish, Russian, and Chinese.
 
@@ -58,15 +70,16 @@ It runs across the ESP32 family (ESP32/S2/S3/C3/C5/C6 and the M5 Cardputer), sup
 
 The firmware is built per-target with PlatformIO. Pick the environment that matches your board:
 
-| PlatformIO environment | Board / chip           |
-|-------------------------|------------------------|
-| `esp32`                 | ESP32 (esp32dev)       |
-| `esp32s2`                | ESP32-S2               |
-| `esp32s3`                | ESP32-S3                |
-| `esp32c3`                | ESP32-C3                |
-| `esp32c5`                | ESP32-C5                |
-| `esp32c6`                | ESP32-C6                |
-| `cardputer`              | M5Stack Cardputer (ESP32-S3) |
+| PlatformIO environment | Board / chip                 | USB-OTG (Wi-Fi Dongle / HID) |
+|------------------------|------------------------------|------------------------------|
+| `esp32`                | ESP32 (esp32dev)             | No                           |
+| `esp32s2`              | ESP32-S2                     | Yes                          |
+| `esp32s3`              | ESP32-S3                     | Yes                          |
+| `esp32c3`              | ESP32-C3                     | No                           |
+| `esp32c5`              | ESP32-C5                     | No                           |
+| `esp32c6`              | ESP32-C6                     | No                           |
+| `cardputer`            | M5Stack Cardputer (ESP32-S3) | Yes                          |
+
 
 ## Requirements
 
