@@ -37,6 +37,16 @@ bool isMacEqual(const uint8_t *mac1, const uint8_t *mac2);
 
 
 /**
+ * @brief Check if a MAC Address is randomized (locally administered)
+ * 
+ * @param mac 
+ * @return true 
+ * @return false 
+ */
+bool isMacRandomized(const uint8_t *mac);
+
+
+/**
  * @brief Convert MAC String to byte array
  * 
  * @param mac_str MAC String char array
@@ -133,5 +143,13 @@ const char* resolve_mac_oui(const uint8_t mac[6]);
  * @return true
  */
 bool wifi_is_valid_channel(uint8_t channel);
+
+
+/**
+ * @brief Get the chip model string
+ * 
+ * @return const char* 
+ */
+const char* get_chip_model_str(void);
 
 #endif

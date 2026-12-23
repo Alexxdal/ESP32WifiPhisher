@@ -79,7 +79,9 @@ size_t libwifi_dump_reassoc_req(struct libwifi_reassoc_req *reassoc_req, unsigne
     memcpy(buf + offset, &reassoc_req->fixed_parameters, sizeof(struct libwifi_reassoc_req_fixed_parameters));
     offset += sizeof(struct libwifi_reassoc_req_fixed_parameters);
 
-    memcpy(buf + offset, reassoc_req->tags.parameters, reassoc_req->tags.length);
+    if (reassoc_req->tags.length != 0) {
+        memcpy(buf + offset, reassoc_req->tags.parameters, reassoc_req->tags.length);
+    }
     offset += reassoc_req->tags.length;
 
     return reassoc_req_len;

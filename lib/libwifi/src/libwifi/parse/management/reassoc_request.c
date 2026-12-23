@@ -69,10 +69,14 @@ int libwifi_parse_reassoc_req(struct libwifi_sta *sta, struct libwifi_frame *fra
 
     struct libwifi_tag_iterator it;
     if (libwifi_tag_iterator_init(&it, sta->tags.parameters, sta->tags.length) != 0) {
+        free(sta->tags.parameters);
+        sta->tags.parameters = NULL;
         return -EINVAL;
     }
 
     if (libwifi_sta_tag_parser(sta, &it) != 0) {
+        free(sta->tags.parameters);
+        sta->tags.parameters = NULL;
         return -EINVAL;
     }
 

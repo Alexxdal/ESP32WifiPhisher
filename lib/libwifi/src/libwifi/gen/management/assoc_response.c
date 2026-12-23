@@ -101,7 +101,9 @@ size_t libwifi_dump_assoc_resp(struct libwifi_assoc_resp *assoc_resp, unsigned c
     memcpy(buf + offset, &assoc_resp->fixed_parameters, sizeof(struct libwifi_assoc_resp_fixed_parameters));
     offset += sizeof(struct libwifi_assoc_resp_fixed_parameters);
 
-    memcpy(buf + offset, assoc_resp->tags.parameters, assoc_resp->tags.length);
+    if (assoc_resp->tags.length != 0) {
+        memcpy(buf + offset, assoc_resp->tags.parameters, assoc_resp->tags.length);
+    }
     offset += assoc_resp->tags.length;
 
     return assoc_resp_len;

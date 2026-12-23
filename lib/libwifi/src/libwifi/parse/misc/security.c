@@ -487,11 +487,38 @@ void libwifi_get_security_type(struct libwifi_bss *bss, char *buf) {
     }
 }
 
+/*
+ * BSD-style bounded string helpers, provided under libwifi-specific names so the
+ * library links on C libraries that do not export strlcpy/strlcat (e.g. glibc
+ * < 2.38) while never clashing with libraries that do (e.g. newlib on ESP32).
+ */
+static size_t libwifi_strlcpy(char *dst, const char *src, size_t size) {
+    size_t srclen = strlen(src);
+    if (size != 0) {
+        size_t copylen = (srclen >= size) ? (size - 1) : srclen;
+        memcpy(dst, src, copylen);
+        dst[copylen] = '\0';
+    }
+    return srclen;
+}
+
+static size_t libwifi_strlcat(char *dst, const char *src, size_t size) {
+    size_t dstlen = strnlen(dst, size);
+    size_t srclen = strlen(src);
+    if (dstlen == size) {
+        return size + srclen;
+    }
+    size_t copylen = (srclen >= (size - dstlen)) ? (size - dstlen - 1) : srclen;
+    memcpy(dst + dstlen, src, copylen);
+    dst[dstlen + copylen] = '\0';
+    return dstlen + srclen;
+}
+
 static void sec_append(char *buf, size_t len, const char *item)
 {
     if (!item || !buf || len == 0) return;
-    if (buf[0] != '\0') strlcat(buf, ", ", len);
-    strlcat(buf, item, len);
+    if (buf[0] != '\0') libwifi_strlcat(buf, ", ", len);
+    libwifi_strlcat(buf, item, len);
 }
 
 void libwifi_get_security_type_s(struct libwifi_bss *bss, char *buf, size_t len)
@@ -500,7 +527,7 @@ void libwifi_get_security_type_s(struct libwifi_bss *bss, char *buf, size_t len)
     buf[0] = '\0';
 
     if (!bss || bss->encryption_info == 0) {
-        strlcpy(buf, "None", len);
+        libwifi_strlcpy(buf, "None", len);
         return;
     }
 

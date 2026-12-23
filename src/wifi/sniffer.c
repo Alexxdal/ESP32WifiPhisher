@@ -19,7 +19,7 @@
 #include "deauther.h"
 #include "TaskManager.h"
 
-#if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(SOC_USB_OTG_SUPPORTED)
     #include "esp_wifi_usb.h"
 #endif
 
@@ -347,7 +347,7 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
 {
     if(frame == NULL || sniffer_pkt == NULL || probes_semaphore == NULL) return;
 
-    if (frame->frame_control.type != TYPE_MANAGEMENT && frame->frame_control.subtype != SUBTYPE_PROBE_REQ) return;
+    if (frame->frame_control.type != TYPE_MANAGEMENT || frame->frame_control.subtype != SUBTYPE_PROBE_REQ) return;
 
     struct libwifi_sta probe_req_info = {0};
     if (libwifi_parse_probe_req(&probe_req_info, frame) == 0)
@@ -362,11 +362,21 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
             const uint8_t *src_mac = (uint8_t *)frame->header.mgmt_ordered.addr2;
             /* Check if this is a new probe request */
             for (int i = 0; i < captured_probes.num_probes; i++) {
-                if (memcmp(captured_probes.probes[i].mac, src_mac, 6) == 0 && strcmp(captured_probes.probes[i].ssid, probe_req_info.ssid) == 0) {
-                    captured_probes.probes[i].rssi = sniffer_pkt->rssi;
-                    captured_probes.probes[i].channel = sniffer_pkt->channel;
-                    xSemaphoreGive(probes_semaphore);
-                    goto cleanup;
+                if (memcmp(captured_probes.probes[i].ssid, probe_req_info.ssid, 32) == 0) {
+                    /* Check if randomized mac is sending the same probe request */
+                    if (isMacRandomized(src_mac) && isMacRandomized(captured_probes.probes[i].mac)) {
+                        memcpy(captured_probes.probes[i].mac, src_mac, 6);
+                        captured_probes.probes[i].rssi = sniffer_pkt->rssi;
+                        captured_probes.probes[i].channel = sniffer_pkt->channel;
+                        xSemaphoreGive(probes_semaphore);
+                        goto cleanup;
+                    }
+                    else if (isMacEqual(captured_probes.probes[i].mac, src_mac)) {
+                        captured_probes.probes[i].rssi = sniffer_pkt->rssi;
+                        captured_probes.probes[i].channel = sniffer_pkt->channel;
+                        xSemaphoreGive(probes_semaphore);
+                        goto cleanup;
+                    }
                 }
             }
             /* New Probe Request */
@@ -379,7 +389,10 @@ static void wifi_sniffer_capture_probes(struct libwifi_frame *frame, sniffer_pac
                 ws_log(TAG, "New Probe Req: %s from "MACSTR, probe_req_info.ssid, MAC2STR(src_mac));
                 ESP_LOGI(TAG, "New Probe Req: %s from "MACSTR, probe_req_info.ssid, MAC2STR(src_mac));
             }
-            add_client_to_list(src_mac, dst_mac, sniffer_pkt->length, true, sniffer_pkt->rssi, sniffer_pkt->channel);
+            /* Is better to skip randomized mac clients from probe request */
+            if (!isMacRandomized(src_mac)) {
+                add_client_to_list(src_mac, dst_mac, sniffer_pkt->length, true, sniffer_pkt->rssi, sniffer_pkt->channel);
+            }
             xSemaphoreGive(probes_semaphore);
         }
     cleanup:
@@ -773,8 +786,7 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
     if (type == TYPE_MANAGEMENT) {
         strcpy(type_str, "MGMT");
         switch(subtype) {
-            case SUBTYPE_ASSOC_REQ: 
-            {
+            case SUBTYPE_ASSOC_REQ: {
                 strcpy(subtype_str, "ASSOC_REQ");
                 struct libwifi_sta sta = {0};
                 if (libwifi_parse_assoc_req(&sta, frame) == 0) {
@@ -786,9 +798,12 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                     libwifi_free_sta(&sta);
                 }
             } break;
-            case SUBTYPE_ASSOC_RESP: strcpy(subtype_str, "ASSOC_RESP"); break;
-            case SUBTYPE_REASSOC_REQ: 
-            {
+
+            case SUBTYPE_ASSOC_RESP: {
+                strcpy(subtype_str, "ASSOC_RESP"); 
+            } break;
+
+            case SUBTYPE_REASSOC_REQ: {
                 strcpy(subtype_str, "REASSOC_REQ");
                 struct libwifi_sta sta = {0};
                 if (libwifi_parse_reassoc_req(&sta, frame) == 0) {
@@ -800,7 +815,11 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                     libwifi_free_sta(&sta);
                 }
             } break;
-            case SUBTYPE_REASSOC_RESP: strcpy(subtype_str, "REASSOC_RESP"); break;
+
+            case SUBTYPE_REASSOC_RESP: {
+                strcpy(subtype_str, "REASSOC_RESP"); 
+            } break;
+
             case SUBTYPE_PROBE_REQ: {
                 strcpy(subtype_str, "PROBE_REQ");
                 struct libwifi_sta sta = {0};
@@ -819,44 +838,80 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
                 struct libwifi_bss bss = {0};
                 if (libwifi_parse_probe_resp(&bss, frame) == 0) {
                     libwifi_get_security_type_s(&bss, sec, sizeof(sec));
+                    char cc[4] = "";
+                    if (bss.country_present) snprintf(cc, sizeof(cc), "%.2s", bss.country);
                     snprintf(info, sizeof(info),
-                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s",
+                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s | 11%s%s%s",
                             bss.ssid,
                             bss.hidden ? " (hidden)" : "",
                             bss.channel,
                             sec,
-                            bss.wps ? "yes" : "no");
+                            bss.wps ? "yes" : "no",
+                            bss_phy_mode(&bss),
+                            bss.country_present ? " | " : "",
+                            cc);
                     libwifi_free_bss(&bss);
                 }
             } break;
 
-            case SUBTYPE_TIME_ADV: strcpy(subtype_str, "TIME_ADV"); break;
+            case SUBTYPE_TIME_ADV: {
+                strcpy(subtype_str, "TIME_ADV"); 
+            } break;
+
             case SUBTYPE_BEACON: {
                 strcpy(subtype_str, "BEACON");
                 struct libwifi_bss bss = {0};
                 if (libwifi_parse_beacon(&bss, frame) == 0) {
                     libwifi_get_security_type_s(&bss, sec, sizeof(sec));
+                    char cc[4] = "";
+                    if (bss.country_present) snprintf(cc, sizeof(cc), "%.2s", bss.country);
                     snprintf(info, sizeof(info),
-                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s",
+                            "SSID:%s%s | Ch:%u | Sec:%s | WPS:%s | 11%s%s%s",
                             bss.ssid,
                             bss.hidden ? " (hidden)" : "",
                             bss.channel,
                             sec,
-                            bss.wps ? "yes" : "no");
+                            bss.wps ? "yes" : "no",
+                            bss_phy_mode(&bss),
+                            bss.country_present ? " | " : "",
+                            cc);
                     libwifi_free_bss(&bss);
                 }
             } break;
 
-            case SUBTYPE_ATIM: strcpy(subtype_str, "ATIM"); break;
+            case SUBTYPE_ATIM: {
+                strcpy(subtype_str, "ATIM"); 
+            } break;
+
             case SUBTYPE_DISASSOC: {
                 strcpy(subtype_str, "DISASSOC");
                 struct libwifi_parsed_disassoc dis = {0};
                 if (libwifi_parse_disassoc(&dis, frame) == 0) {
                     snprintf(info, sizeof(info), "Reason:%u (%s)", dis.fixed_parameters.reason_code, wifi_deauth_reason_to_str(dis.fixed_parameters.reason_code));
+                    libwifi_free_parsed_disassoc(&dis);
                 }
             } break;
 
-            case SUBTYPE_AUTH: strcpy(subtype_str, "AUTH"); break;
+            case SUBTYPE_AUTH: {
+                strcpy(subtype_str, "AUTH");
+                struct libwifi_parsed_auth auth = {0};
+                if (libwifi_parse_auth(&auth, frame) == 0) {
+                    const char *algo;
+                    switch (auth.fixed_parameters.algorithm_number) {
+                        case 0:  algo = "Open";   break;
+                        case 1:  algo = "Shared"; break;
+                        case 2:  algo = "FT";     break;
+                        case 3:  algo = "SAE";    break;
+                        default: algo = "?";      break;
+                    }
+                    snprintf(info, sizeof(info), "%s | Seq:%u | Status:%u",
+                            algo,
+                            auth.fixed_parameters.transaction_sequence,
+                            auth.fixed_parameters.status_code);
+                    libwifi_free_parsed_auth(&auth);
+                }
+            } break;
+
             case SUBTYPE_DEAUTH: {
                 strcpy(subtype_str, "DEAUTH");
                 struct libwifi_parsed_deauth de = {0};
@@ -868,17 +923,21 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
 
             case SUBTYPE_ACTION: {
                 strcpy(subtype_str, "ACTION");
-                size_t body_len = frame->len - frame->header_len;
-                if (body_len >= 2) {
-                    uint8_t category = frame->body[0];
-                    uint8_t action_code = frame->body[1];
-                    snprintf(info, sizeof(info), "Category:%u | Act:%u", category, action_code);
+                csa_event_t csa;
+                if (libwifi_extract_csa_from_action_frame(frame, &csa)) {
+                    snprintf(info, sizeof(info), "CSA%s -> Ch:%u (count:%u)",
+                            csa.extended ? "/ECSA" : "", csa.new_channel, csa.count);
+                } else if ((frame->len - frame->header_len) >= 2) {
+                    snprintf(info, sizeof(info), "Category:%u | Act:%u", frame->body[0], frame->body[1]);
                 } else {
                     snprintf(info, sizeof(info), "Malformed ACTION");
                 }
             } break;
 
-            case SUBTYPE_ACTION_NOACK: strcpy(subtype_str, "ACTION_NOACK"); break;
+            case SUBTYPE_ACTION_NOACK: {
+                strcpy(subtype_str, "ACTION_NOACK");
+            } break;
+
             default: snprintf(subtype_str, sizeof(subtype_str), "MGMT_%d", subtype); break;
         }
     } else if (type == TYPE_CONTROL) {
@@ -903,7 +962,6 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
     } else if (type == TYPE_DATA) {
         strcpy(type_str, "DATA");
         struct libwifi_wpa_auth_data wpa_data = {0};
-        // Check Handshake EAPOL (che è un Data subtype 0 o 8 solitamente)
         if (libwifi_get_wpa_data(frame, &wpa_data) == 0) {
             const char *handshake_message = libwifi_get_wpa_message_string(frame);
             strcpy(type_str, "EAPOL");
@@ -911,16 +969,39 @@ static void wifi_sniffer_packet_analyzer_handler(struct libwifi_frame *frame, sn
             libwifi_free_wpa_data(&wpa_data);
         } else {
             switch(subtype) {
-                case 0: strcpy(subtype_str, "DATA"); break;
-                case 4: strcpy(subtype_str, "DATA_NULL"); break;
-                case 8: strcpy(subtype_str, "QOS_DATA"); break;
-                case 9: strcpy(subtype_str, "QOS_DATA_CF_ACK"); break;
-                case 10: strcpy(subtype_str, "QOS_DATA_CF_POLL"); break;
-                case 11: strcpy(subtype_str, "QOS_DATA_CF_ACK+POLL"); break;
-                case 12: strcpy(subtype_str, "QOS_NULL"); break;
-                case 14: strcpy(subtype_str, "QOS_CF_POLL"); break;
-                case 15: strcpy(subtype_str, "QOS_CF_ACK+POLL"); break;
+                case SUBTYPE_DATA:                        strcpy(subtype_str, "DATA"); break;
+                case SUBTYPE_DATA_NULL:                   strcpy(subtype_str, "DATA_NULL"); break;
+                case SUBTYPE_DATA_QOS_DATA:               strcpy(subtype_str, "QOS_DATA"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_ACK:        strcpy(subtype_str, "QOS_DATA_CF_ACK"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_POLL:       strcpy(subtype_str, "QOS_DATA_CF_POLL"); break;
+                case SUBTYPE_DATA_QOS_DATA_CF_ACK_CF_POLL: strcpy(subtype_str, "QOS_DATA_CF_ACK+POLL"); break;
+                case SUBTYPE_DATA_QOS_NULL:               strcpy(subtype_str, "QOS_NULL"); break;
+                case SUBTYPE_DATA_QOS_CF_POLL:            strcpy(subtype_str, "QOS_CF_POLL"); break;
+                case SUBTYPE_DATA_QOS_CF_ACK_CF_POLL:     strcpy(subtype_str, "QOS_CF_ACK+POLL"); break;
                 default: snprintf(subtype_str, sizeof(subtype_str), "DATA_%d", subtype); break;
+            }
+
+            struct libwifi_data data = {0};
+            if (libwifi_parse_data(&data, frame) == 0) {
+                const char *dir = (data.to_ds && data.from_ds) ? "WDS"
+                                : data.to_ds   ? "STA->DS"
+                                : data.from_ds ? "DS->STA"
+                                : "IBSS";
+                if (data.has_snap) {
+                    const char *l3;
+                    switch (data.ethertype) {
+                        case 0x0800: l3 = "IPv4";  break;
+                        case 0x86DD: l3 = "IPv6";  break;
+                        case 0x0806: l3 = "ARP";   break;
+                        case 0x888E: l3 = "EAPOL"; break;
+                        default:     l3 = "?";     break;
+                    }
+                    snprintf(info, sizeof(info), "%s | %s (0x%04X)%s",
+                            dir, l3, data.ethertype, data.is_qos ? " | QoS" : "");
+                } else {
+                    snprintf(info, sizeof(info), "%s%s", dir, data.is_qos ? " | QoS" : "");
+                }
+                libwifi_free_data(&data);
             }
         }
     }
@@ -1122,7 +1203,7 @@ esp_err_t wifi_start_sniffing(void)
 
     ESP_LOGI(TAG, "Wifi Sniffer Started.");
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_present()) {
         esp_wifi_usb_set_promiscuous(true);
         esp_wifi_usb_set_promiscuous_rx_cb(promiscuous_callback);
@@ -1150,7 +1231,7 @@ esp_err_t wifi_stop_sniffing(void)
     filter_channel = 0;
     ESP_LOGI(TAG, "Wifi Sniffer Stopped.");
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_present()) {
         esp_wifi_usb_set_promiscuous(false);
         esp_wifi_usb_set_promiscuous_rx_cb(NULL);
@@ -1171,7 +1252,7 @@ void wifi_sniffer_set_fine_filter(int type, uint32_t subtype, uint8_t channel)
     // Switch to filter channel if specified (0 means all channels)
     if (channel != 0) {
         /* If there is usb wifi dont switch ap channel */
-        #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+        #if defined(SOC_USB_OTG_SUPPORTED)
         if(wifi_usb_present()) {
             esp_wifi_usb_set_channel(channel);
         }
@@ -1189,7 +1270,7 @@ void wifi_sniffer_set_fine_filter(int type, uint32_t subtype, uint8_t channel)
     wifi_promiscuous_filter_t ctrl_filter = { .filter_mask = 0 };
     esp_wifi_set_promiscuous_ctrl_filter(&ctrl_filter);
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_present()) {
         esp_wifi_usb_set_promiscuous_ctrl_filter(&ctrl_filter);
     }
@@ -1209,7 +1290,7 @@ void wifi_sniffer_set_fine_filter(int type, uint32_t subtype, uint8_t channel)
             ctrl_filter.filter_mask = subtype;
             esp_wifi_set_promiscuous_ctrl_filter(&ctrl_filter);
 
-            #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+            #if defined(SOC_USB_OTG_SUPPORTED)
             if(wifi_usb_present()) {
                 esp_wifi_usb_set_promiscuous_ctrl_filter(&ctrl_filter);
             }
@@ -1224,7 +1305,7 @@ void wifi_sniffer_set_fine_filter(int type, uint32_t subtype, uint8_t channel)
     // Applica filtro principale
     esp_wifi_set_promiscuous_filter(&filter);
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_present()) {
         esp_wifi_usb_set_promiscuous_filter(&filter);
     }
@@ -1699,7 +1780,7 @@ static void wifi_sniffer_channel_hopping_task(void *param)
     uint8_t current_channel = 1;
     const uint32_t ROC_DURATION_MS = 50;
     const uint32_t AP_REST_TIME_MS = 100;
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     const uint32_t NEXT_CHANNEL_DELAY_MS = 300;
     #endif
 
@@ -1714,7 +1795,7 @@ static void wifi_sniffer_channel_hopping_task(void *param)
             channel_to_scan = current_channel;
         }
 
-        #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+        #if defined(SOC_USB_OTG_SUPPORTED)
         if(wifi_usb_present()) {
             esp_wifi_usb_set_channel(channel_to_scan);
             vTaskDelay(pdMS_TO_TICKS(NEXT_CHANNEL_DELAY_MS));

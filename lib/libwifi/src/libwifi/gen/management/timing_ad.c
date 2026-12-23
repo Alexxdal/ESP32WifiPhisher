@@ -110,7 +110,9 @@ size_t libwifi_dump_timing_advert(struct libwifi_timing_advert *adv, unsigned ch
     memcpy(buf + offset, &adv->fixed_parameters, sizeof(struct libwifi_timing_advert_fixed_params));
     offset += sizeof(struct libwifi_timing_advert_fixed_params);
 
-    memcpy(buf + offset, adv->tags.parameters, adv->tags.length);
+    if (adv->tags.length != 0) {
+        memcpy(buf + offset, adv->tags.parameters, adv->tags.length);
+    }
     offset += adv->tags.length;
 
     return adv_len;

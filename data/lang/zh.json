@@ -243,5 +243,6 @@
   "opt_tx_5m": "5.5 Mbps (长前导码)",
   "optgrp_balanced": "均衡 / 默认 (802.11g)",
   "opt_tx_9m": "9 Mbps (默认)",
-  "optgrp_high_speed": "高速 (802.11g/n)"
+  "optgrp_high_speed": "高速 (802.11g/n)",
+  "hidden_ssid": "隐藏SSID"
 }

@@ -798,6 +798,7 @@ esp_err_t wifi_attack_send_karma_probe_response(const uint8_t *victim_mac, const
 
     if (ret_create != 0) {
         ESP_LOGE("KARMA", "Errore creazione struct probe response");
+        libwifi_free_probe_resp(&probe_resp_logic);
         return ESP_FAIL;
     }
 

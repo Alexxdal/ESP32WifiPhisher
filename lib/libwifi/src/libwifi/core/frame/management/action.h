@@ -17,6 +17,7 @@
 #define LIBWIFI_CORE_ACTIONS_H
 
 #include "../frame.h"
+#include "../tag.h"
 #include <stdint.h>
 
 /* Defined action fixed parameter values */
@@ -93,6 +94,13 @@ struct libwifi_action_fixed_parameters {
 struct libwifi_action {
     struct libwifi_mgmt_unordered_frame_header frame_header;
     struct libwifi_action_fixed_parameters fixed_parameters;
+} __attribute__((packed));
+
+struct libwifi_parsed_action {
+    int ordered;
+    union libwifi_mgmt_frame_header frame_header;
+    uint8_t category;
+    struct libwifi_tagged_parameters tags;
 } __attribute__((packed));
 
 #endif /* LIBWIFI_CORE_ACTIONS_H */

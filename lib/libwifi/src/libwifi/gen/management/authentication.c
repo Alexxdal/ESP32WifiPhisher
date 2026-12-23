@@ -70,7 +70,9 @@ size_t libwifi_dump_auth(struct libwifi_auth *auth, unsigned char *buf, size_t b
     memcpy(buf + offset, &auth->fixed_parameters, sizeof(struct libwifi_auth_fixed_parameters));
     offset += sizeof(struct libwifi_auth_fixed_parameters);
 
-    memcpy(buf + offset, auth->tags.parameters, auth->tags.length);
+    if (auth->tags.length != 0) {
+        memcpy(buf + offset, auth->tags.parameters, auth->tags.length);
+    }
     offset += auth->tags.length;
 
     return auth_len;

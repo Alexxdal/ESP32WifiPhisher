@@ -243,5 +243,6 @@
   "opt_tx_5m": "5.5 Mbps (Long Preamble)",
   "optgrp_balanced": "Balanced / Default (802.11g)",
   "opt_tx_9m": "9 Mbps (Default)",
-  "optgrp_high_speed": "High Speed (802.11g/n)"
+  "optgrp_high_speed": "High Speed (802.11g/n)",
+  "hidden_ssid": "Hide SSID"
 }

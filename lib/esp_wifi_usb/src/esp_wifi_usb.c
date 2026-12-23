@@ -13,6 +13,8 @@
 #include "rtl8188e_iqk.h"
 #include "rtl8188e_rx.h"
 #include "rtl8188e_reg.h"
+#include "freertos/event_groups.h"
+#include "esp_check.h"
 
 static const char *TAG = "ESP_WIFI_USB";
 
@@ -33,18 +35,36 @@ static bool              s_usb_host_installed = false;
 static bool              s_chip_ready         = false;
 static SemaphoreHandle_t s_bringup_done_sem   = NULL;
 
+/* ---- Teardown state ---- */
+#define EVT_BRINGUP_EXIT  (1u << 0)
+#define EVT_CLIENT_EXIT   (1u << 1)
+#define EVT_HOST_EXIT     (1u << 2)
+
+static EventGroupHandle_t s_exit_evt     = NULL;   /* created once, never deleted */
+static volatile bool      s_deinit_req   = false;
+static volatile bool      s_client_stop  = false;
+static volatile bool      s_intf_claimed = false;
+static bool               s_tx_rearm_done = false;
+
 /* Default static transmission values */
 static wifi_usb_phy_rate_t s_tx_rate      = WIFI_USB_RATE_1M;
 static uint8_t             s_tx_power_idx = 0;
+
+static void task_exit(EventBits_t bit)
+{
+    xEventGroupSetBits(s_exit_evt, bit);
+    vTaskDelete(NULL);
+}
 
 /**
  * @brief Pump USB host client events
  */
 static void client_events_task(void *arg)
 {
-    while (1) {
+    while (!s_client_stop) {
         usb_host_client_handle_events(global_client_hdl, portMAX_DELAY);
     }
+    task_exit(EVT_CLIENT_EXIT);
 }
 
 /**
@@ -52,13 +72,21 @@ static void client_events_task(void *arg)
  */
 static void host_lib_task(void *arg)
 {
+    bool no_clients = false;
+
     while (1) {
-        uint32_t event_flags;
-        usb_host_lib_handle_events(portMAX_DELAY, &event_flags);
-        if (event_flags & USB_HOST_LIB_EVENT_FLAGS_NO_CLIENTS) {
-            ESP_LOGW(TAG, "No registered USB clients");
+        uint32_t flags = 0;
+        usb_host_lib_handle_events(portMAX_DELAY, &flags);
+
+        if (flags & USB_HOST_LIB_EVENT_FLAGS_NO_CLIENTS) {
+            no_clients = true;
+            /* ESP_OK = no device to free: ALL_FREE will never arrive */
+            if (usb_host_device_free_all() == ESP_OK) break;
+        } else if (no_clients && (flags & USB_HOST_LIB_EVENT_FLAGS_ALL_FREE)) {
+            break;   /* ALL_FREE with a client still registered is just an unplug */
         }
     }
+    task_exit(EVT_HOST_EXIT);
 }
 
 /**
@@ -67,6 +95,7 @@ static void host_lib_task(void *arg)
 static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg)
 {
     if (msg->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
+        if (s_deinit_req) return;
         esp_err_t err = usb_host_device_open(global_client_hdl, msg->new_dev.address, &global_dev_hdl);
         if (err == ESP_OK) {
             const usb_device_desc_t *dev_desc;
@@ -87,13 +116,16 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg)
  */
 static void bringup_task(void *arg)
 {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    while (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100)) == 0) {
+        if (s_deinit_req) task_exit(EVT_BRINGUP_EXIT);
+    }
     ESP_LOGD(TAG, "Configuring chip...");
 
     if (usb_host_interface_claim(global_client_hdl, global_dev_hdl, 0, 0) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to claim USB interface!");
-        vTaskDelete(NULL);
+        task_exit(EVT_BRINGUP_EXIT);
     }
+    s_intf_claimed = true;
 
     {
         const usb_config_desc_t *cfg;
@@ -126,7 +158,7 @@ static void bringup_task(void *arg)
     rtl8188e_init_queue_reserved_page(global_dev_hdl);
     if (rtl8188e_load_firmware(global_dev_hdl) != ESP_OK) {
         ESP_LOGE(TAG, "Firmware load failed, stopping here.");
-        vTaskDelete(NULL);
+        task_exit(EVT_BRINGUP_EXIT);
     }
     rtl8188e_start_firmware(global_dev_hdl);
 
@@ -160,7 +192,7 @@ static void bringup_task(void *arg)
     ESP_LOGI(TAG, "Chip ready (Firmware loaded, PHY/RF calibrated, channel %u)", (unsigned)g_wifi_usb_channel);
     xSemaphoreGive(s_bringup_done_sem);
 
-    vTaskDelete(NULL);
+    task_exit(EVT_BRINGUP_EXIT);
 }
 
 esp_err_t esp_wifi_usb_init(uint32_t timeout_ms)
@@ -168,7 +200,13 @@ esp_err_t esp_wifi_usb_init(uint32_t timeout_ms)
     if (s_chip_ready) return ESP_OK;
 
     if (!s_usb_host_installed) {
-        s_bringup_done_sem = xSemaphoreCreateBinary();
+        if (s_bringup_done_sem == NULL) s_bringup_done_sem = xSemaphoreCreateBinary();
+        if (s_exit_evt == NULL)         s_exit_evt = xEventGroupCreate();
+        if (s_bringup_done_sem == NULL || s_exit_evt == NULL) return ESP_ERR_NO_MEM;
+        xSemaphoreTake(s_bringup_done_sem, 0);
+        xEventGroupClearBits(s_exit_evt, EVT_BRINGUP_EXIT | EVT_CLIENT_EXIT | EVT_HOST_EXIT);
+        s_deinit_req  = false;
+        s_client_stop = false;
 
         const usb_host_config_t host_config = {
             .skip_phy_setup = false,
@@ -211,10 +249,69 @@ esp_err_t esp_wifi_usb_init(uint32_t timeout_ms)
     return ESP_OK;
 }
 
+static esp_err_t wait_task_exit(EventBits_t bit, uint32_t ms)
+{
+    EventBits_t got = xEventGroupWaitBits(s_exit_evt, bit, pdFALSE, pdTRUE, pdMS_TO_TICKS(ms));
+    return (got & bit) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+/* Not callable from the promiscuous callback nor from a USB callback.
+ * On error the state is kept: calling it again resumes from the failed step. */
 esp_err_t esp_wifi_usb_deinit(void)
 {
+    esp_err_t err;
+
+    if (!s_usb_host_installed) return ESP_OK;
+
+    /* 1. Bring-up: exits at once if still waiting for the dongle, otherwise let it finish */
+    s_deinit_req = true;
+    ESP_RETURN_ON_ERROR(wait_task_exit(EVT_BRINGUP_EXIT, 15000), TAG, "bring-up still running");
+
+    /* 2. Stop RX: esp_wifi_usb_stop() cancels the pending bulk IN and waits for the task */
+    bool chip_alive = s_chip_ready;
+    s_chip_ready = false;
     esp_wifi_usb_stop();
-    ESP_LOGW(TAG, "esp_wifi_usb_deinit: Full USB host stack unmount not implemented. RX task stopped.");
+
+    /* 3. Stop MAC and DMA (skipped if the dongle is gone) */
+    if (chip_alive) rtl_write16(global_dev_hdl, REG_CR, 0x0000);
+
+    /* IDF runs the control-transfer callback BEFORE decrementing its in-flight
+     * counter: closing right after an rtl_write can hit the assert in usbh_dev_close() */
+    vTaskDelay(pdMS_TO_TICKS(50));
+
+    /* 4. Release and close. The client task must still be alive to drain cancelled URBs */
+    if (s_intf_claimed) {
+        for (int i = 0; i < 50; i++) {
+            err = usb_host_interface_release(global_client_hdl, global_dev_hdl, 0);
+            if (err != ESP_ERR_INVALID_STATE) break;
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        ESP_RETURN_ON_ERROR(err, TAG, "interface release failed (transfer still in flight?)");
+        s_intf_claimed = false;
+    }
+    if (global_dev_hdl != NULL) {
+        ESP_RETURN_ON_ERROR(usb_host_device_close(global_client_hdl, global_dev_hdl), TAG, "device close failed");
+        global_dev_hdl = NULL;   /* a second close would deadlock on IDF < 5.5 */
+    }
+
+    /* 5. Client: stop its task first, then deregister */
+    if (global_client_hdl != NULL) {
+        s_client_stop = true;
+        usb_host_client_unblock(global_client_hdl);
+        ESP_RETURN_ON_ERROR(wait_task_exit(EVT_CLIENT_EXIT, 2000), TAG, "client task stuck");
+        ESP_RETURN_ON_ERROR(usb_host_client_deregister(global_client_hdl), TAG, "client deregister failed");
+        global_client_hdl = NULL;
+    }
+
+    /* 6. host_lib_task frees the device and exits: only now uninstall */
+    ESP_RETURN_ON_ERROR(wait_task_exit(EVT_HOST_EXIT, 3000), TAG, "USB devices not freed");
+    ESP_RETURN_ON_ERROR(usb_host_uninstall(), TAG, "usb_host_uninstall failed");
+
+    driver_task_hdl      = NULL;
+    s_tx_power_idx       = 0;
+    s_tx_rearm_done      = false;
+    s_usb_host_installed = false;
+    ESP_LOGI(TAG, "USB host stack removed");
     return ESP_OK;
 }
 
@@ -239,6 +336,10 @@ esp_err_t esp_wifi_usb_stop(void)
 
     g_wifi_usb_rx_task_should_run = false;
 
+    /* Cancel the pending bulk IN: the RX task gets its transfer back and can free it */
+    usb_host_endpoint_halt(global_dev_hdl, 0x81);
+    usb_host_endpoint_flush(global_dev_hdl, 0x81);
+
     for (int i = 0; i < 30 && g_wifi_usb_rx_task_hdl != NULL; i++) {
         vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -248,6 +349,8 @@ esp_err_t esp_wifi_usb_stop(void)
         vTaskDelete(g_wifi_usb_rx_task_hdl);
         g_wifi_usb_rx_task_hdl = NULL;
     }
+
+    usb_host_endpoint_clear(global_dev_hdl, 0x81);   /* ready for the next start() */
     return ESP_OK;
 }
 
@@ -854,9 +957,8 @@ esp_err_t esp_wifi_usb_80211_tx(const void *buffer, int len, bool en_sys_seq)
         rtl_tx_deep_probe(global_dev_hdl, expect_dw0);
     }
 
-    static bool rearm_done = false;
-    if (!rearm_done) {
-        rearm_done = true;
+    if (!s_tx_rearm_done) {
+        s_tx_rearm_done = true;
 
         rtl_write8(global_dev_hdl, REG_RQPN_NPQ, RQPN_NPQ_8188E);
         rtl_write32(global_dev_hdl, REG_RQPN,
@@ -895,4 +997,3 @@ esp_err_t esp_wifi_usb_80211_tx(const void *buffer, int len, bool en_sys_seq)
     vSemaphoreDelete(sem);
     return err;
 }
-

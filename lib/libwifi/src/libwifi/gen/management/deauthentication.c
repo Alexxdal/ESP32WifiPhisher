@@ -67,7 +67,9 @@ size_t libwifi_dump_deauth(struct libwifi_deauth *deauth, unsigned char *buf, si
     memcpy(buf + offset, &deauth->fixed_parameters, sizeof(struct libwifi_deauth_fixed_parameters));
     offset += sizeof(struct libwifi_deauth_fixed_parameters);
 
-    memcpy(buf + offset, deauth->tags.parameters, deauth->tags.length);
+    if (deauth->tags.length != 0) {
+        memcpy(buf + offset, deauth->tags.parameters, deauth->tags.length);
+    }
     offset += deauth->tags.length;
 
     return deauth_len;

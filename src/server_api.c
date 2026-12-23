@@ -3,6 +3,7 @@
 #include <esp_log.h>
 #include <cJSON.h>
 #include <stdarg.h>
+#include <dirent.h>
 #include "mbedtls/base64.h"
 #include "utils.h"
 #include "config.h"
@@ -23,9 +24,11 @@
 #include "ble_identify.h"
 #include "bleMng.h"
 #include "ble_spam.h"
+#include "whitelist.h"
+#include "hid.h"
 #include <libwifi.h>
 
-
+#define HID_SPIFFS_DIR "badusb/"
 static const char *TAG = "SERVER_API";
 
 typedef struct {
@@ -135,6 +138,9 @@ static esp_err_t api_get_status(ws_frame_req_t *req)
     cJSON_AddBoolToObject(root, "et_running", is_et_running);
     cJSON_AddBoolToObject(root, "deauth_running", is_deauth_running);
     cJSON_AddBoolToObject(root, "karma_running", is_karma_running);
+    bool en = false;
+    ESP_ERROR_CHECK(esp_wifi_get_promiscuous(&en));
+    cJSON_AddBoolToObject(root, "sniffer_running", en);
 
     // Wifi connection status
     cJSON_AddBoolToObject(root, "wifi_connected", wifi_is_connected());
@@ -388,15 +394,16 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
 {
     char ssid[32] = {0};
     char password[64] = {0};
+    int32_t hidden_ssid = DEFAULT_WIFI_HIDDEN_SSID;
     int32_t channel = DEFAULT_WIFI_CHAN;
     wifi_phy_rate_t tx_rate = DEFAULT_WIFI_TX_RATE;
 
     /* Read value from flash */
-    if( read_string_from_nvs(WIFI_SSID_KEY, ssid) != ESP_OK )
+    if( read_string_from_nvs_sized(WIFI_SSID_KEY, ssid, sizeof(ssid)) != ESP_OK )
     {
         strcpy(ssid, DEFAULT_WIFI_SSID);
     }
-    if( read_string_from_nvs(WIFI_PASS_KEY, password) != ESP_OK )
+    if( read_string_from_nvs_sized(WIFI_PASS_KEY, password, sizeof(password)) != ESP_OK )
     {
         strcpy(password, DEFAULT_WIFI_PASS);
     }
@@ -408,6 +415,10 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
     {
         tx_rate = DEFAULT_WIFI_TX_RATE;
     }
+    if( read_int_from_nvs(WIFI_HIDDEN_SSID_KEY, &hidden_ssid) != ESP_OK )
+    {
+        hidden_ssid = DEFAULT_WIFI_HIDDEN_SSID;
+    }
 
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "req_id", req->req_id);
@@ -416,6 +427,7 @@ static esp_err_t api_admin_get_ap_settings(ws_frame_req_t *req)
     cJSON_AddStringToObject(root, "password", password);
     cJSON_AddNumberToObject(root, "channel", channel);
     cJSON_AddNumberToObject(root, "tx_rate", tx_rate);
+    cJSON_AddNumberToObject(root, "hidden_ssid", hidden_ssid);
     char *json_response = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
 
@@ -450,6 +462,7 @@ static esp_err_t api_admin_set_ap_settings(ws_frame_req_t *req)
     const cJSON *j_password = cJSON_GetObjectItemCaseSensitive(json, "password");
     const cJSON *j_channel = cJSON_GetObjectItemCaseSensitive(json, "channel");
     const cJSON *j_tx_rate = cJSON_GetObjectItemCaseSensitive(json, "tx_rate");
+    const cJSON *j_hidden_ssid = cJSON_GetObjectItemCaseSensitive(json, "hidden_ssid");
 
     char ssid[32] = {0};
     char password[64] = {0};
@@ -464,14 +477,26 @@ static esp_err_t api_admin_set_ap_settings(ws_frame_req_t *req)
         save_string_to_nvs(WIFI_SSID_KEY, (const char *)ssid);
     }
     if (cJSON_IsString(j_password)) {
+        size_t pw_len = strlen(j_password->valuestring);
+        /* WPA2 requires 8..63 characters. Saving anything shorter makes
+           esp_wifi_set_config() fail on the next boot and the AP never comes
+           up, which looks exactly like the device being bricked. */
+        if (pw_len < 8 || pw_len > 63) {
+            cJSON_Delete(json);
+            api_send_status_frame(req, "error", "Password must be 8-63 characters.");
+            return ESP_FAIL;
+        }
         strlcpy(password, j_password->valuestring, sizeof(password));
         save_string_to_nvs(WIFI_PASS_KEY, (const char *)password);
     }
     if (cJSON_IsNumber(j_channel)) {
-        save_int_to_nvs(WIFI_CHAN_KEY, j_channel->valueint);
+        save_int_to_nvs(WIFI_CHAN_KEY, cJSON_GetNumberValue(j_channel));
     }
     if (cJSON_IsNumber(j_tx_rate)) {
-        save_int_to_nvs(WIFI_TX_RATE_KEY, (int32_t)j_tx_rate->valueint);
+        save_int_to_nvs(WIFI_TX_RATE_KEY, (int32_t)cJSON_GetNumberValue(j_tx_rate));
+    }
+    if (cJSON_IsNumber(j_hidden_ssid)) {
+        save_int_to_nvs(WIFI_HIDDEN_SSID_KEY, (int32_t)cJSON_GetNumberValue(j_hidden_ssid));
     }
     cJSON_Delete(json);
 
@@ -601,10 +626,10 @@ static esp_err_t api_start_evil_twin(ws_frame_req_t *req)
     cJSON *j_scheme = cJSON_GetObjectItemCaseSensitive(json, "scheme");
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_rssi)) target_info.rssi = (int8_t)j_rssi->valueint;
-    if (cJSON_IsNumber(j_auth)) target_info.authmode = (wifi_auth_mode_t)j_auth->valueint;
-    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)j_scheme->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_rssi)) target_info.rssi = (int8_t)cJSON_GetNumberValue(j_rssi);
+    if (cJSON_IsNumber(j_auth)) target_info.authmode = (wifi_auth_mode_t)cJSON_GetNumberValue(j_auth);
+    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)cJSON_GetNumberValue(j_scheme);
 
     if (cJSON_IsString(j_bssid)) {
         sscanf(j_bssid->valuestring, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
@@ -690,7 +715,7 @@ static esp_err_t api_check_input_password(ws_frame_req_t *req)
              j_pass->valuestring);
     
     password_manager_save(buffer);
-    ESP_LOGI(TAG, "Captured: %s", buffer);
+    ESP_LOGI(TAG, "Captured credential for SSID: %s (%s)", (const char *)target->ssid, buffer);
 
     bool correct = evil_twin_check_password(j_pass->valuestring);
     cJSON_Delete(json);
@@ -760,7 +785,7 @@ static esp_err_t api_karma_scan(ws_frame_req_t *req)
     
     cJSON *j_act = cJSON_GetObjectItemCaseSensitive(json, "start_stop"); // 1 or 0
     if (cJSON_IsNumber(j_act)) {
-        if (j_act->valueint == 1) {
+        if (cJSON_GetNumberValue(j_act) == 1) {
             karma_attack_probes_scan_start();
             api_send_status_frame(req, "ok", "Karma Scan Started");
         } else {
@@ -830,8 +855,8 @@ static esp_err_t api_karma_set_target(ws_frame_req_t *req)
     cJSON *j_scheme = cJSON_GetObjectItemCaseSensitive(json, "scheme");
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)j_scheme->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_scheme)) target_info.attack_scheme = (uint8_t)cJSON_GetNumberValue(j_scheme);
 
     cJSON_Delete(json);
 
@@ -865,8 +890,8 @@ static esp_err_t api_deauther_start(ws_frame_req_t *req)
     }
 
     if (cJSON_IsString(j_ssid)) strlcpy((char*)target_info.ssid, j_ssid->valuestring, sizeof(target_info.ssid));
-    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)j_chan->valueint;
-    if (cJSON_IsNumber(j_type)) attack_type = (deauther_attack_type_t)j_type->valueint;
+    if (cJSON_IsNumber(j_chan)) target_info.channel = (uint8_t)cJSON_GetNumberValue(j_chan);
+    if (cJSON_IsNumber(j_type)) attack_type = (deauther_attack_type_t)cJSON_GetNumberValue(j_type);
 
     if (cJSON_IsString(j_mode) && strcmp(j_mode->valuestring, "broadcast") == 0) {
         attack_mode = DEAUTHER_TARGET_ALL;
@@ -883,8 +908,15 @@ static esp_err_t api_deauther_start(ws_frame_req_t *req)
     } 
     else if(deauth_start_err == ESP_ERR_INVALID_ARG) {
         api_send_status_frame(req, "bad", "Cant start this attack on Hidded SSID.");
+    } 
+    else if(deauth_start_err == ESP_ERR_NO_MEM) {
+        ESP_LOGE(TAG, "Deauth start failed: %s", esp_err_to_name(deauth_start_err));
+        api_send_status_frame(req, "bad", "Failed to start Deauth Attack: out of memory");
     } else {
-        api_send_status_frame(req, "bad", "Failed to start Deauth Attack");
+        ESP_LOGE(TAG, "Deauth start failed: %s", esp_err_to_name(deauth_start_err));
+        char msg[96];
+        snprintf(msg, sizeof(msg), "Failed to start Deauth Attack: %s", esp_err_to_name(deauth_start_err));
+        api_send_status_frame(req, "bad", msg);
     }
     
     return ESP_OK;
@@ -907,6 +939,8 @@ static esp_err_t api_start_raw_sniffer(ws_frame_req_t *req)
     bool hopping = false;
     int type = 0;
     uint32_t subtype = 0;
+    uint8_t target_bssid[6] = {0};
+    bool has_bssid = false;
 
     if(json) {
         // Estrai parametri dal JSON
@@ -914,18 +948,25 @@ static esp_err_t api_start_raw_sniffer(ws_frame_req_t *req)
         cJSON *j_hop = cJSON_GetObjectItem(json, "hopping");
         cJSON *j_type = cJSON_GetObjectItem(json, "type");
         cJSON *j_sub = cJSON_GetObjectItem(json, "subtype");
+        cJSON *j_bssid = cJSON_GetObjectItem(json, "bssid");
 
-        if(j_chan) channel = j_chan->valueint;
+        if(j_chan) channel = cJSON_GetNumberValue(j_chan);
         if(j_hop) hopping = cJSON_IsTrue(j_hop);
-        if(j_type) type = j_type->valueint;
+        if(j_type) type = cJSON_GetNumberValue(j_type);
+        if(j_sub)  subtype = (uint32_t)j_sub->valuedouble;
         
-        // Usa valuedouble per sicurezza con numeri grandi (0xFFFFFFFF) in JSON
-        if(j_sub) subtype = (uint32_t)j_sub->valuedouble; 
+        if (cJSON_IsString(j_bssid) &&
+            sscanf(j_bssid->valuestring, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
+                   &target_bssid[0],&target_bssid[1],&target_bssid[2],
+                   &target_bssid[3],&target_bssid[4],&target_bssid[5]) == 6) {
+            has_bssid = true;
+        }
         
         cJSON_Delete(json);
     }
 
     wifi_start_sniffing();
+    wifi_sniffer_set_bssid_filter(has_bssid ? target_bssid : NULL);
 
     // 3. Gestione Canale / Hopping
     if (hopping) {
@@ -1247,7 +1288,9 @@ static esp_err_t api_download_handshake(ws_frame_req_t *req)
             cmd.hd = req->hd; cmd.fd = req->fd;
             cmd.payload = json_resp; cmd.len = strlen(json_resp);
             cmd.need_free = true;
-            ws_send_command_to_queue(&cmd);
+            if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+                cJSON_free(json_resp);
+            }
         }
     }
     free(pcap);
@@ -1277,8 +1320,8 @@ static esp_err_t api_get_wifi_last_credentials(ws_frame_req_t *req)
 {
     char ssid[32] = {0};
     char password[64] = {0};
-    read_string_from_nvs(WIFI_CONNECTION_LAST_SSID_KEY, ssid);
-    read_string_from_nvs(WIFI_CONNECTION_LAST_PASS_KEY, password);
+    read_string_from_nvs_sized(WIFI_CONNECTION_LAST_SSID_KEY, ssid, sizeof(ssid));
+    read_string_from_nvs_sized(WIFI_CONNECTION_LAST_PASS_KEY, password, sizeof(password));
 
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "req_id", req->req_id);
@@ -1447,7 +1490,7 @@ static void merge_discovery_results(cJSON *hosts, cJSON *extra, const char *sour
 
             if (existing != NULL) {
                 cJSON *j_prio = cJSON_GetObjectItemCaseSensitive(existing, "priority");
-                int existing_priority = cJSON_IsNumber(j_prio) ? j_prio->valueint : 0;
+                int existing_priority = cJSON_IsNumber(j_prio) ? cJSON_GetNumberValue(j_prio) : 0;
                 if (priority > existing_priority) {
                     cJSON *j_type = cJSON_GetObjectItemCaseSensitive(existing, "type");
                     if (cJSON_IsString(j_type)) cJSON_SetValuestring(j_type, type_label);
@@ -1476,7 +1519,7 @@ static void merge_discovery_results(cJSON *hosts, cJSON *extra, const char *sour
             cJSON *j_service = cJSON_GetObjectItemCaseSensitive(item, "service");
             cJSON_AddStringToObject(svc_obj, "type", cJSON_IsString(j_service) ? j_service->valuestring : "N/A");
             cJSON *j_port = cJSON_GetObjectItemCaseSensitive(item, "port");
-            cJSON_AddNumberToObject(svc_obj, "port", cJSON_IsNumber(j_port) ? j_port->valueint : 0);
+            cJSON_AddNumberToObject(svc_obj, "port", cJSON_IsNumber(j_port) ? cJSON_GetNumberValue(j_port) : 0);
             cJSON *j_instance = cJSON_GetObjectItemCaseSensitive(item, "instance_name");
             cJSON_AddStringToObject(svc_obj, "name", cJSON_IsString(j_instance) ? j_instance->valuestring : "N/A");
             cJSON_AddItemToArray(services, svc_obj);
@@ -1627,8 +1670,8 @@ static esp_err_t api_start_port_scan_single(ws_frame_req_t *req)
 
     char ip_str[32];
     strlcpy(ip_str, j_ip->valuestring, sizeof(ip_str));
-    uint16_t port = (uint16_t)j_port->valueint;
-    port_scan_method_t method = (port_scan_method_t)j_method->valueint;
+    uint16_t port = (uint16_t)cJSON_GetNumberValue(j_port);
+    port_scan_method_t method = (port_scan_method_t)cJSON_GetNumberValue(j_method);
     cJSON_Delete(json);
 
     ip4_addr_t target_ip;
@@ -1790,7 +1833,7 @@ static esp_err_t api_start_ble_spam(ws_frame_req_t *req)
 
     cJSON *j_type = cJSON_GetObjectItemCaseSensitive(json, "type");
     if (cJSON_IsNumber(j_type)) {
-        spam_type = (ble_spam_type_t)j_type->valueint;
+        spam_type = (ble_spam_type_t)cJSON_GetNumberValue(j_type);
     }
     cJSON_Delete(json);
 
@@ -1912,6 +1955,445 @@ static esp_err_t api_get_scanned_ap(ws_frame_req_t *req)
 }
 
 
+static void serialize_whitelist_to_json_array(cJSON *arr, const whitelist_list_t *list)
+{
+    if (!arr || !list) return;
+    for (int i = 0; i < list->count; i++) {
+        cJSON *item = cJSON_CreateObject();
+        cJSON_AddNumberToObject(item, "type", list->entries[i].type);
+        cJSON_AddStringToObject(item, "value", list->entries[i].value);
+        cJSON_AddStringToObject(item, "label", list->entries[i].label);
+        cJSON_AddItemToArray(arr, item);
+    }
+}
+
+
+static esp_err_t api_get_whitelist(ws_frame_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_FAIL;
+
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "whitelist_data");
+    cJSON_AddStringToObject(root, "status", "ok");
+
+    cJSON *fixed_arr = cJSON_AddArrayToObject(root, "fixed");
+    serialize_whitelist_to_json_array(fixed_arr, whitelist_get_all());
+
+    cJSON *temp_arr = cJSON_AddArrayToObject(root, "temp");
+    serialize_whitelist_to_json_array(temp_arr, whitelist_temp_get_all());
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd,
+        .fd = req->fd,
+        .payload = json_response,
+        .len = strlen(json_response),
+        .need_free = true
+    };
+
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_add_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope"); // "fixed" | "temp"
+    cJSON *j_type  = cJSON_GetObjectItemCaseSensitive(json, "type");  // 0=MAC, 1=SSID, 2=HOSTNAME
+    cJSON *j_val   = cJSON_GetObjectItemCaseSensitive(json, "value");
+    cJSON *j_label = cJSON_GetObjectItemCaseSensitive(json, "label");
+
+    if (!cJSON_IsNumber(j_type) || !cJSON_IsString(j_val) || j_val->valuestring[0] == '\0') {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Missing type or value");
+        return ESP_FAIL;
+    }
+
+    wl_type_t type = (wl_type_t)cJSON_GetNumberValue(j_type);
+    const char *label = cJSON_IsString(j_label) ? j_label->valuestring : "Device";
+    bool is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+
+    esp_err_t err = is_temp
+        ? whitelist_temp_add_entry(type, j_val->valuestring, label)
+        : whitelist_add_entry(type, j_val->valuestring, label);
+
+    cJSON_Delete(json);
+
+    if (err == ESP_ERR_NO_MEM) {
+        api_send_status_frame(req, "error", "Whitelist full (max 10 entries)");
+        return err;
+    } else if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Failed to add entry");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", is_temp ? "Added to temp whitelist" : "Saved to permanent whitelist");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_remove_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope");
+    cJSON *j_type  = cJSON_GetObjectItemCaseSensitive(json, "type");
+    cJSON *j_val   = cJSON_GetObjectItemCaseSensitive(json, "value");
+
+    if (!cJSON_IsNumber(j_type) || !cJSON_IsString(j_val)) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Missing parameters");
+        return ESP_FAIL;
+    }
+
+    wl_type_t type = (wl_type_t)cJSON_GetNumberValue(j_type);
+    bool is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+
+    esp_err_t err = is_temp
+        ? whitelist_temp_remove_entry(type, j_val->valuestring)
+        : whitelist_remove_entry(type, j_val->valuestring);
+
+    cJSON_Delete(json);
+
+    if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Entry not found");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", "Entry removed");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_clear_whitelist(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    bool is_temp = false;
+    if (json) {
+        cJSON *j_scope = cJSON_GetObjectItemCaseSensitive(json, "scope");
+        is_temp = (cJSON_IsString(j_scope) && strcmp(j_scope->valuestring, "temp") == 0);
+        cJSON_Delete(json);
+    }
+
+    if (is_temp) {
+        whitelist_temp_clear();
+        api_send_status_frame(req, "ok", "Temporary whitelist cleared");
+    } else {
+        whitelist_clear();
+        api_send_status_frame(req, "ok", "Permanent whitelist cleared");
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_run_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_script = cJSON_GetObjectItemCaseSensitive(json, "script");
+    cJSON *j_layout = cJSON_GetObjectItemCaseSensitive(json, "layout");
+
+    if (!cJSON_IsString(j_script) || j_script->valuestring[0] == '\0') {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Empty script");
+        return ESP_FAIL;
+    }
+
+    hid_layout_t layout = (cJSON_IsString(j_layout) && strcmp(j_layout->valuestring, "us") == 0) ? HID_LAYOUT_US : HID_LAYOUT_IT;
+    esp_err_t err = hid_run_ducky_script(j_script->valuestring, layout);
+    cJSON_Delete(json);
+
+    if (err == ESP_ERR_INVALID_STATE) {
+        api_send_status_frame(req, "error", "USB not mounted or script already running");
+        return err;
+    } else if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Failed to start payload");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", "Payload started");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_stop_script(ws_frame_req_t *req)
+{
+    hid_stop_ducky_script();
+    api_send_status_frame(req, "ok", "Payload stopped");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_key_text(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_text = cJSON_GetObjectItemCaseSensitive(json, "text");
+    cJSON *j_layout = cJSON_GetObjectItemCaseSensitive(json, "layout");
+
+    if (cJSON_IsString(j_text)) {
+        hid_layout_t layout = (cJSON_IsString(j_layout) && strcmp(j_layout->valuestring, "us") == 0) ? HID_LAYOUT_US : HID_LAYOUT_IT;
+        hid_send_text(j_text->valuestring, layout);
+    }
+    cJSON_Delete(json);
+
+    if (req->req_id) api_send_status_frame(req, "ok", "OK");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_key_combo(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_combo = cJSON_GetObjectItemCaseSensitive(json, "combo");
+    if (cJSON_IsString(j_combo)) {
+        hid_send_combo(j_combo->valuestring);
+    }
+    cJSON_Delete(json);
+
+    api_send_status_frame(req, "ok", "OK");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_mouse_move(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_x = cJSON_GetObjectItemCaseSensitive(json, "x");
+    cJSON *j_y = cJSON_GetObjectItemCaseSensitive(json, "y");
+    cJSON *j_w = cJSON_GetObjectItemCaseSensitive(json, "w");
+
+    int8_t dx = cJSON_IsNumber(j_x) ? (int8_t)cJSON_GetNumberValue(j_x) : 0;
+    int8_t dy = cJSON_IsNumber(j_y) ? (int8_t)cJSON_GetNumberValue(j_y) : 0;
+    int8_t dw = cJSON_IsNumber(j_w) ? (int8_t)cJSON_GetNumberValue(j_w) : 0;
+
+    cJSON_Delete(json);
+    hid_mouse_move(dx, dy, dw);
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_mouse_click(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_btn = cJSON_GetObjectItemCaseSensitive(json, "btn");
+    if (cJSON_IsNumber(j_btn)) {
+        hid_mouse_click((uint8_t)cJSON_GetNumberValue(j_btn));
+    }
+    cJSON_Delete(json);
+    return ESP_OK;
+}
+
+
+static bool hid_build_safe_path(const char *raw_name, char *out_path, size_t out_sz)
+{
+    if (!raw_name || raw_name[0] == '\0') return false;
+    char safe[21] = {0};
+    size_t j = 0;
+    for (size_t i = 0; raw_name[i] != '\0' && j < sizeof(safe) - 1; i++) {
+        unsigned char c = (unsigned char)raw_name[i];
+        if (isalnum(c) || c == '.' || c == '_' || c == '-') {
+            safe[j++] = (char)c;
+        }
+    }
+    if (j == 0 || strstr(safe, "..") != NULL) return false;
+    snprintf(out_path, out_sz, "/spiffs/%s%s", HID_SPIFFS_DIR, safe);
+    return true;
+}
+
+
+static esp_err_t api_hid_list_scripts(ws_frame_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_FAIL;
+
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "hid_scripts");
+    cJSON_AddStringToObject(root, "status", "ok");
+    cJSON *arr = cJSON_AddArrayToObject(root, "files");
+
+    DIR *dir = opendir("/spiffs");
+    if (dir) {
+        struct dirent *ent;
+        size_t dir_len = strlen(HID_SPIFFS_DIR);
+        while ((ent = readdir(dir)) != NULL) {
+            const char *fname = ent->d_name;
+            if (fname[0] == '/') fname++;
+            if (strncmp(fname, HID_SPIFFS_DIR, dir_len) == 0 && fname[dir_len] != '\0') {
+                cJSON_AddItemToArray(arr, cJSON_CreateString(fname + dir_len));
+            }
+        }
+        closedir(dir);
+    }
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd, .fd = req->fd,
+        .payload = json_response, .len = strlen(json_response),
+        .need_free = true
+    };
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_get_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name = cJSON_GetObjectItemCaseSensitive(json, "name");
+    char path[48];
+    if (!cJSON_IsString(j_name) || !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid filename");
+        return ESP_FAIL;
+    }
+    cJSON_Delete(json);
+
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        api_send_status_frame(req, "error", "Script not found");
+        return ESP_FAIL;
+    }
+
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    char *buf = calloc(1, (len > 0 ? len : 0) + 1);
+    if (!buf) {
+        fclose(f);
+        return ESP_ERR_NO_MEM;
+    }
+    if (len > 0) fread(buf, 1, len, f);
+    fclose(f);
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "hid_script_content");
+    cJSON_AddStringToObject(root, "status", "ok");
+    cJSON_AddStringToObject(root, "content", buf);
+    free(buf);
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd, .fd = req->fd,
+        .payload = json_response, .len = strlen(json_response),
+        .need_free = true
+    };
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_save_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name   = cJSON_GetObjectItemCaseSensitive(json, "name");
+    cJSON *j_script = cJSON_GetObjectItemCaseSensitive(json, "script");
+    char path[48];
+
+    if (!cJSON_IsString(j_name) || !cJSON_IsString(j_script) ||
+        !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid name or script");
+        return ESP_FAIL;
+    }
+
+    FILE *f = fopen(path, "w");
+    if (!f) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Failed to write SPIFFS");
+        return ESP_FAIL;
+    }
+
+    fwrite(j_script->valuestring, 1, strlen(j_script->valuestring), f);
+    fclose(f);
+    cJSON_Delete(json);
+
+    ESP_LOGI(TAG, "Saved DuckyScript: %s", path);
+    api_send_status_frame(req, "ok", "Script saved");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_delete_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name = cJSON_GetObjectItemCaseSensitive(json, "name");
+    char path[48];
+    if (!cJSON_IsString(j_name) || !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid filename");
+        return ESP_FAIL;
+    }
+    cJSON_Delete(json);
+
+    if (remove(path) != 0) {
+        api_send_status_frame(req, "error", "Failed to delete script");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Deleted DuckyScript: %s", path);
+    api_send_status_frame(req, "ok", "Script deleted");
+    return ESP_OK;
+}
+
+
 static const api_cmd_t api_cmd_list[] = {
     { API_GET_STATUS, api_get_status },
     { API_SET_AP_SETTINGS, api_admin_set_ap_settings },
@@ -1945,7 +2427,21 @@ static const api_cmd_t api_cmd_list[] = {
     { API_BLE_DEVICES_CLEAR, api_ble_devices_clear },
     { API_START_BLE_SPAM, api_start_ble_spam },
     { API_STOP_BLE_SPAM, api_stop_ble_spam },
-    { API_GET_SCANNED_AP, api_get_scanned_ap }
+    { API_GET_SCANNED_AP, api_get_scanned_ap },
+    { API_GET_WHITELIST, api_get_whitelist },
+    { API_ADD_WHITELIST, api_add_whitelist },
+    { API_REMOVE_WHITELIST, api_remove_whitelist },
+    { API_CLEAR_WHITELIST, api_clear_whitelist },
+    { API_HID_RUN_SCRIPT,  api_hid_run_script },
+    { API_HID_STOP_SCRIPT, api_hid_stop_script },
+    { API_HID_KEY_TEXT,    api_hid_key_text },
+    { API_HID_KEY_COMBO,   api_hid_key_combo },
+    { API_HID_MOUSE_MOVE,  api_hid_mouse_move },
+    { API_HID_MOUSE_CLICK, api_hid_mouse_click },
+    { API_HID_LIST_SCRIPTS,  api_hid_list_scripts },
+    { API_HID_GET_SCRIPT,    api_hid_get_script },
+    { API_HID_SAVE_SCRIPT,   api_hid_save_script },
+    { API_HID_DELETE_SCRIPT, api_hid_delete_script }
 };
 
 
@@ -1966,12 +2462,12 @@ void http_api_parse(ws_frame_req_t *req)
 
     cJSON *jid = cJSON_GetObjectItemCaseSensitive(root, "req_id");
     if (cJSON_IsNumber(jid)) {
-        req->req_id = jid->valueint; 
+        req->req_id = cJSON_GetNumberValue(jid); 
     } else {
         req->req_id = 0;
     }
 
-    int cmd = jcmd->valueint;
+    int cmd = cJSON_GetNumberValue(jcmd);
     bool handled = false;
     for (size_t i = 0; i < sizeof(api_cmd_list) / sizeof(api_cmd_t); i++) {
         if (api_cmd_list[i].cmd == cmd) {

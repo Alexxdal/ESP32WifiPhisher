@@ -4,7 +4,8 @@
 #include "esp_http_server.h"
 
 
-#define PASSWORD_FILE "/spiffs/passwords.txt"
+/* Keep captured credentials outside the public static web root. */
+#define PASSWORD_FILE "/spiffs/private/credentials.log"
 
 
 /**
@@ -20,7 +21,7 @@ esp_err_t password_manager_init(void);
  * 
  * @param text 
  */
-void password_manager_save(char *text);
+void password_manager_save(const char *text);
 
 
 /**

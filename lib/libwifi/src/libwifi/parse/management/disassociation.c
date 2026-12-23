@@ -17,6 +17,7 @@
 #include "common.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 /**
@@ -27,7 +28,7 @@
 /**
  * Disassociation frames can originate from the BSS or the STA, with no way to know
  * who sent the frame by looking at just the frame alone. Because of this, they are
- * parsed into a struct libwifi_parsed_deauth instead of a libwifi_bss or libwifi_sta.
+ * parsed into a struct libwifi_parsed_disassoc instead of a libwifi_bss or libwifi_sta.
  *
  * ┌─────────────────────────────────────────────┐
  * │        Header (Ordered or Unordered)        │  ── Disassociation Header
@@ -38,35 +39,60 @@
  * └─────────────────────────────────────────────┘
  */
 int libwifi_parse_disassoc(struct libwifi_parsed_disassoc *disassoc, struct libwifi_frame *frame) {
-    memset(disassoc, 0, sizeof(struct libwifi_parsed_disassoc));
+    memset(disassoc, 0, sizeof(*disassoc));
 
-    int tags_len = 0;
-
-    if (frame->frame_control.type != TYPE_MANAGEMENT || frame->frame_control.subtype != SUBTYPE_DISASSOC) {
+    if (frame->frame_control.type != TYPE_MANAGEMENT ||
+        frame->frame_control.subtype != SUBTYPE_DISASSOC) {
         return -EINVAL;
     }
 
     disassoc->ordered = frame->frame_control.flags.ordered;
 
+    int hdr_len = disassoc->ordered
+        ? (int) sizeof(struct libwifi_mgmt_ordered_frame_header)
+        : (int) sizeof(struct libwifi_mgmt_unordered_frame_header);
+
+    int min_len = hdr_len + (int) sizeof(struct libwifi_disassoc_fixed_parameters);
+    if ((int) frame->len < min_len) {
+        return -EINVAL;
+    }
+
+    int tags_len = (int) frame->len - hdr_len - (int) sizeof(struct libwifi_disassoc_fixed_parameters);
+    if (tags_len < 0) {
+        return -EINVAL;
+    }
+
     if (disassoc->ordered) {
         memcpy(&disassoc->frame_header.ordered, &frame->header.mgmt_ordered,
                sizeof(struct libwifi_mgmt_ordered_frame_header));
-        tags_len = (frame->len - sizeof(struct libwifi_mgmt_ordered_frame_header) -
-                    sizeof(struct libwifi_disassoc_fixed_parameters));
     } else {
         memcpy(&disassoc->frame_header.unordered, &frame->header.mgmt_unordered,
                sizeof(struct libwifi_mgmt_unordered_frame_header));
-        tags_len = (frame->len - sizeof(struct libwifi_mgmt_unordered_frame_header) -
-                    sizeof(struct libwifi_disassoc_fixed_parameters));
     }
 
-    unsigned char *body = (unsigned char *) frame->body;
+    const unsigned char *body = (const unsigned char *) frame->body;
+    if (body == NULL) {
+        return -EINVAL;
+    }
 
     memcpy(&disassoc->fixed_parameters, body, sizeof(struct libwifi_disassoc_fixed_parameters));
     body += sizeof(struct libwifi_disassoc_fixed_parameters);
 
-    memcpy(&disassoc->tags, body, tags_len);
-    body += tags_len;
+    if (tags_len > 0) {
+        disassoc->tags.parameters = malloc((size_t) tags_len);
+        if (disassoc->tags.parameters == NULL) {
+            return -ENOMEM;
+        }
+        memcpy(disassoc->tags.parameters, body, (size_t) tags_len);
+        disassoc->tags.length = (size_t) tags_len;
+    }
 
     return 0;
+}
+
+void libwifi_free_parsed_disassoc(struct libwifi_parsed_disassoc *disassoc) {
+    if (disassoc && disassoc->tags.parameters) {
+        free(disassoc->tags.parameters);
+        disassoc->tags.parameters = NULL;
+    }
 }

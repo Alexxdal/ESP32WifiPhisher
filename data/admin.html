@@ -534,6 +534,168 @@
             padding-bottom: 200px; /* Lascia spazio al terminale in basso */
         }
 
+        /* --- USB / HID --- */
+        .hid-touchpad {
+            width: 100%;
+            height: 240px;
+            background: #121212;
+            border: 1px dashed #444;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #555;
+            font-size: 0.85rem;
+            user-select: none;
+            touch-action: none;
+            cursor: crosshair;
+            transition: border-color 0.2s;
+        }
+
+        .hid-touchpad:active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .hid-mouse-btns {
+            display: grid;
+            grid-template-columns: 1fr 0.6fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* --- VIRTUAL SMARTPHONE KEYBOARD --- */
+        .vkb-container {
+            background: #121212;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 8px 6px;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .vkb-row {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 6px;
+            justify-content: center;
+        }
+        .vkb-row:last-child {
+            margin-bottom: 0;
+        }
+        .vkb-key {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            background: #242424;
+            color: #fff;
+            border: 1px solid #383838;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+            text-transform: none;
+            letter-spacing: 0;
+            transition: background 0.08s, transform 0.08s;
+        }
+        .vkb-key:active {
+            background: var(--accent);
+            color: #000;
+            transform: scale(0.94);
+        }
+        .vkb-key.special {
+            background: #1a1a1a;
+            color: #bbb;
+            font-size: 0.78rem;
+            flex: 1.4;
+        }
+        .vkb-key.space {
+            flex: 4.5;
+            font-size: 0.75rem;
+            color: #888;
+        }
+        .vkb-key.mod-bar {
+            height: 34px;
+            font-size: 0.72rem;
+            background: #181818;
+            color: #aaa;
+        }
+        .vkb-key.active-mod {
+            background: var(--accent-dim);
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .vkb-wrapper {
+            max-width: 680px;
+            margin: 0 auto;
+        }
+        .vkb-pc-toggle {
+            padding: 5px 10px;
+            font-size: 0.7rem;
+            margin: 0;
+            background: #222;
+            color: #aaa;
+            border: 1px solid #444;
+        }
+        .vkb-pc-toggle.active {
+            background: var(--accent-dim);
+            color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 8px rgba(0, 230, 118, 0.25);
+        }
+
+        /* Feedback doppio tap touchpad */
+        .hid-touchpad.tap-flash {
+            border-color: var(--accent);
+            background: rgba(0, 230, 118, 0.08);
+            color: var(--accent);
+        }
+
+        /* Tastiera virtuale a tutto schermo */
+        .card.vkb-fullscreen {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            margin: 0;
+            border-radius: 0;
+            border: none;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .card.vkb-fullscreen .vkb-wrapper {
+            max-width: none;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .card.vkb-fullscreen #vkb-grid {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .card.vkb-fullscreen #vkb-grid .vkb-row {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        .card.vkb-fullscreen #vkb-grid .vkb-key {
+            height: 100%;
+            font-size: 1.15rem;
+        }
+        .card.vkb-fullscreen .vkb-key.mod-bar {
+            height: 40px;
+            font-size: 0.8rem;
+        }
+
         /* Responsive */
         @media (max-width: 768px) {
             .sidebar {
@@ -632,6 +794,16 @@
                 <span data-i18n="ble_spam">BLE Spam Attack</span>
             </div>
 
+            <div class="menu-category" data-i18n="usb_hid_cat">USB / HID</div>
+            <div class="menu-item" onclick="showView('view-badusb', this)">
+                <svg viewBox="0 0 24 24"><path d="M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07c.7-.37 1.2-1.08 1.2-1.93 0-1.21-.99-2.2-2.2-2.2-1.21 0-2.2.99-2.2 2.2 0 .85.5 1.56 1.2 1.93V13c0 1.11.89 2 2 2h3v3.05c-.71.37-1.2 1.08-1.2 1.95 0 1.22.99 2.2 2.2 2.2 1.21 0 2.2-.98 2.2-2.2 0-.87-.49-1.58-1.2-1.95V15h3c1.11 0 2-.89 2-2v-2h1V7h-4z"/></svg>
+                <span data-i18n="badusb_payloads">BadUSB Payloads</span>
+            </div>
+            <div class="menu-item" onclick="showView('view-live-hid', this)">
+                <svg viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+                <span data-i18n="live_hid_control">Live HID Control</span>
+            </div>
+
             <div class="menu-category" data-i18n="net_cat">Network Analysis</div>
             <div class="menu-item" id="menu-sta" onclick="showView('view-sta', this)">
                 <svg viewBox="0 0 24 24"><path d="M12 21L15.6 16.2C14.6 15.45 13.35 15 12 15C10.65 15 9.4 15.45 8.4 16.2L12 21ZM12 3C7.95 3 4.21 4.34 1.2 6.6L3 9C5.5 7.12 8.62 6 12 6C15.38 6 18.5 7.12 21 9L22.8 6.6C19.79 4.34 16.05 3 12 3ZM12 9C9.3 9 6.81 9.89 4.8 11.4L6.6 13.8C8.1 12.67 9.97 12 12 12C14.03 12 15.9 12.67 17.4 13.8L19.2 11.4C17.19 9.89 14.7 9 12 9Z"/></svg> 
@@ -647,6 +819,11 @@
             </div>
             
             <div class="menu-category" data-i18n="system_cat">System</div>
+
+            <div class="menu-item" onclick="showView('view-whitelist', this)">
+                <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg> 
+                <span data-i18n="whitelist_menu">Whitelist</span>
+            </div>
 
             <div class="menu-item" onclick="showView('view-handshakes', this)">
                 <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg> 
@@ -991,44 +1168,57 @@
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:15px; margin-bottom:20px; flex-wrap:wrap; gap:15px;"> 
-                <!-- TOOLBAR MINIMALE AIRODUMP-STYLE -->
-                <div style="display:flex; align-items:center; gap:10px; background:#121212; padding:8px 12px; border-radius:6px; border:1px solid #333;">
+                <!-- TOOLBAR AIRODUMP-STYLE CON TARGET LOCK -->
+                <div style="display:flex; align-items:center; gap:10px; background:#121212; padding:8px 12px; border-radius:6px; border:1px solid #333; flex-wrap:wrap;">
                     <span style="font-size:0.75rem; color:#aaa; font-weight:bold; letter-spacing:1px;" data-i18n="channel">CH:</span>
                     <select id="recon-chan" style="width: auto; padding: 4px 20px 4px 8px; height: 30px; font-size: 0.8rem; margin:0; min-width: 110px;">
                         <option value="0" data-i18n="opt_all_hop">ALL (HOP)</option>
-                        <!-- I canali verranno popolati via JS -->
                     </select>
+
+                    <!-- Input manuale MAC Target (AP o Client) -->
+                    <input type="text" id="recon-target-input" placeholder="Target MAC (AA:BB:CC:DD:EE:FF)" 
+                        style="width: 215px; padding: 4px 8px; height: 30px; font-size: 0.8rem; margin:0; text-transform: uppercase;">
+                    <button class="secondary" onclick="applyManualReconTarget()" style="padding: 6px 10px; margin:0; font-size:0.75rem;">LOCK MAC</button>
                     
                     <button onclick="startRecon()" id="btn-recon-start" style="padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_start">START</button>
                     <button class="danger" onclick="stopRecon()" id="btn-recon-stop" disabled style="opacity:0.5; cursor:not-allowed; padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_stop">STOP</button>
                     <button class="secondary" onclick="clearReconData()" style="padding: 6px 12px; margin:0; font-size:0.75rem;" data-i18n="btn_clear">CLEAR</button>
+                    
+                    <!-- Chip di stato lock attivo -->
+                    <span id="recon-lock-chip" style="display:none; align-items:center; gap:8px; background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:4px 10px; font-size:0.75rem; font-weight:bold;">
+                        <span id="recon-lock-text"></span>
+                        <span onclick="clearReconTarget()" style="cursor:pointer; color:var(--danger); margin-left:4px;" title="Unlock Target">✕</span>
+                    </span>
                 </div>
             </div>
 
+            <!-- TABELLA ACCESS POINTS -->
             <div class="card" style="padding:0; overflow-x:auto; margin-bottom: 20px;">
-                    <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:var(--accent); font-size: 0.85rem;" data-i18n="access_points">
-                        ACCESS POINTS
-                    </div>
-                    <table class="wifi-table" style="font-family: 'Courier New', monospace; font-size: 0.8rem;">
-                        <thead style="background: #1e1e1e;">
-                            <tr>
-                                <th data-i18n="th_essid">ESSID</th>
-                                <th data-i18n="th_bssid">BSSID</th>
-                                <th data-i18n="th_pwr">PWR</th>
-                                <th data-i18n="th_ch">CH</th>
-                                <th data-i18n="th_pkts">FRAMES</th>
-                                <th data-i18n="th_clients">CLIENTS</th> 
-                                <th data-i18n="th_bytes">BYTES</th>
-                                <th data-i18n="th_sec">ENC</th>
-                                <th data-i18n="th_hs">HS</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recon-ap-body">
-                            <tr><td colspan="9" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_ap_empty">Start an attack or scan to listen...</td></tr>
-                        </tbody>
-                    </table>
-                </div>  
+                <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:var(--accent); font-size: 0.85rem;" data-i18n="access_points">
+                    ACCESS POINTS
+                </div>
+                <table class="wifi-table" style="font-family: 'Courier New', monospace; font-size: 0.8rem;">
+                    <thead style="background: #1e1e1e;">
+                        <tr>
+                            <th data-i18n="th_essid">ESSID</th>
+                            <th data-i18n="th_bssid">BSSID</th>
+                            <th data-i18n="th_pwr">PWR</th>
+                            <th data-i18n="th_ch">CH</th>
+                            <th data-i18n="th_pkts">FRAMES</th>
+                            <th data-i18n="th_clients">CLIENTS</th> 
+                            <th data-i18n="th_bytes">BYTES</th>
+                            <th data-i18n="th_sec">ENC</th>
+                            <th data-i18n="th_hs">HS</th>
+                            <th data-i18n="th_action">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recon-ap-body">
+                        <tr><td colspan="10" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_ap_empty">Start an attack or scan to listen...</td></tr>
+                    </tbody>
+                </table>
+            </div>  
 
+            <!-- TABELLA CLIENTS -->
             <div class="card" style="padding:0; overflow-x:auto;">
                 <div style="padding:10px 15px; background:#181818; border-bottom:1px solid #333; font-weight:bold; color:#00bcd4; font-size: 0.85rem;" data-i18n="clients">
                     CLIENTS
@@ -1043,10 +1233,11 @@
                             <th data-i18n="th_probes">PROBES</th>
                             <th data-i18n="th_pkts">FRAMES</th>
                             <th data-i18n="th_bytes">BYTES</th>
+                            <th data-i18n="th_action">ACTION</th>
                         </tr>
                     </thead>
                     <tbody id="recon-cli-body">
-                        <tr><td colspan="7" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_cli_empty">Waiting for clients...</td></tr>
+                        <tr><td colspan="8" style="text-align:center; padding:15px; color:#666;" data-i18n="recon_cli_empty">Waiting for clients...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1272,6 +1463,139 @@
             </div>
         </div>
 
+        <!-- BADUSB PAYLOADS -->
+        <div id="view-badusb" class="view-container">
+            <h2 data-i18n="badusb_title">BadUSB Payloads (DuckyScript)</h2>
+            <div class="card">
+                <p style="font-size:0.85rem; color:#aaa; margin-top:0;">
+                    Execute DuckyScript keystroke injection payloads via USB-OTG (TinyUSB) or manage scripts stored on ESP32 flash.
+                </p>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px; margin-bottom:15px;">
+                    <div>
+                        <label style="margin-top:0;">KEYBOARD LAYOUT</label>
+                        <select id="hid-layout">
+                            <option value="it" selected>Italian (IT)</option>
+                            <option value="us">English (US)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="margin-top:0;">PAYLOAD PRESET / SAVED</label>
+                        <select id="hid-template" onchange="loadHidTemplate(this.value)">
+                            <option value="">-- Custom Script --</option>
+                            <optgroup label="Pranks &amp; Classics (Windows)">
+                                <option value="rickroll_win">Rickroll (YouTube Fullscreen)</option>
+                                <option value="fake_update">Fake Windows Update (F11)</option>
+                                <option value="ghost_voice">Ghost Voice (TTS Talker)</option>
+                                <option value="fake_popup">Fake System Error Popup</option>
+                                <option value="party_parrot">Party Parrot (CMD)</option>
+                                <option value="matrix_cmd">Matrix Terminal (CMD)</option>
+                                <option value="hacker_typer">Hacker Typer (Fullscreen)</option>
+                                <option value="notepad_ghost">Ghost Message (Notepad)</option>
+                            </optgroup>
+                            <optgroup label="Utility &amp; Cross-OS">
+                                <option value="cmd_info">Windows: CMD System Info</option>
+                                <option value="rickroll_mac">macOS: Rickroll</option>
+                                <option value="linux_parrot">Linux: Party Parrot</option>
+                                <option value="linux_term">Linux: System Info</option>
+                            </optgroup>
+                            <optgroup id="hid-saved-optgroup" label="Saved on ESP32 (SPIFFS)">
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Barra Upload / Salvataggio su SPIFFS -->
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#121212; padding:10px; border:1px solid #333; border-radius:4px; margin-bottom:15px;">
+                    <input type="file" id="hid-file-input" accept=".txt,.ducky" style="display:none;" onchange="handleHidFileUpload(event)">
+                    <button type="button" class="secondary" onclick="document.getElementById('hid-file-input').click()" style="margin:0; padding:8px 12px; font-size:0.72rem;">
+                        UPLOAD FILE
+                    </button>
+                    <input type="text" id="hid-script-name" placeholder="script_name.txt" maxlength="20" style="flex:1; min-width:140px; padding:8px 10px; font-size:0.8rem;">
+                    <button type="button" onclick="saveHidScriptToEsp()" style="margin:0; padding:8px 12px; font-size:0.72rem;">
+                        SAVE TO ESP32
+                    </button>
+                    <button type="button" class="danger" onclick="deleteSelectedHidScript()" id="btn-hid-del" style="margin:0; padding:8px 12px; font-size:0.72rem; display:none;">
+                        DELETE
+                    </button>
+                </div>
+
+                <label>DUCKYSCRIPT EDITOR</label>
+                <textarea id="badusb-script" rows="12" placeholder="REM DuckyScript payload&#10;DELAY 1000&#10;GUI r&#10;DELAY 400&#10;STRING notepad.exe&#10;ENTER"></textarea>
+
+                <div class="btn-group">
+                    <button class="danger" onclick="runBadUsbScript()" id="btn-hid-run">
+                        <svg style="width:16px; height:16px; vertical-align:middle; margin-right:5px;" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                        RUN PAYLOAD
+                    </button>
+                    <button class="secondary" onclick="stopBadUsbScript()" id="btn-hid-stop">STOP</button>
+                    <button class="secondary" onclick="document.getElementById('badusb-script').value=''">CLEAR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE HID CONTROL -->
+        <div id="view-live-hid" class="view-container">
+            <h2 data-i18n="live_hid_title">Live HID Control</h2>
+
+            <!-- TASTIERA LIVE (SMARTPHONE + PC) -->
+            <div class="card" id="vkb-card" style="padding: 15px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:12px;">
+                    <label style="color:var(--accent); margin:0;">LIVE KEYBOARD</label>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span id="vkb-last-key" style="font-family:monospace; font-size:0.75rem; color:#666;">READY</span>
+                        <button type="button" id="btn-pc-kb-toggle" class="vkb-pc-toggle" onclick="togglePcKeyboardCapture()">
+                            PC KB: OFF
+                        </button>
+                        <button type="button" id="btn-vkb-fs" class="vkb-pc-toggle" onclick="toggleVkbFullscreen()">
+                            ⛶ FULLSCREEN
+                        </button>
+                    </div>
+                </div>
+
+                <div class="vkb-wrapper">
+                    <!-- Barra Modificatori & Tasti PC -->
+                    <div class="vkb-container" style="margin-bottom:8px; padding:6px;">
+                        <div class="vkb-row">
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-CTRL" onpointerdown="toggleVkbMod('CTRL', event)">CTRL</button>
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-ALT" onpointerdown="toggleVkbMod('ALT', event)">ALT</button>
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-GUI" onpointerdown="toggleVkbMod('GUI', event)">WIN</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('ESC', event)">ESC</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('TAB', event)">TAB</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('LEFT', event)">◄</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('DOWN', event)">▼</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('UP', event)">▲</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('RIGHT', event)">►</button>
+                        </div>
+                    </div>
+
+                    <!-- Tastiera QWERTY / 123 -->
+                    <div id="vkb-grid" class="vkb-container"></div>
+                </div>
+            </div>
+
+            <!-- MOUSE / TOUCHPAD LIVE -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:15px;">
+                    <label style="color:var(--accent); margin:0;">REMOTE TOUCHPAD</label>
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem; color:#aaa;">
+                        <span>SENS:</span>
+                        <input type="range" id="hid-mouse-sens" min="1" max="5" step="0.5" value="2" style="width:90px; padding:0;">
+                    </div>
+                </div>
+
+                <div id="hid-touchpad" class="hid-touchpad" style="text-align:center; padding:10px;">
+                    1 FINGER: MOVE · DOUBLE TAP: CLICK · 2 FINGERS: SCROLL
+                </div>
+
+                <div class="hid-mouse-btns">
+                    <button class="secondary" onclick="sendHidMouseClick(1)">LEFT CLICK</button>
+                    <button class="secondary" onclick="sendHidMouseClick(4)">MID</button>
+                    <button class="secondary" onclick="sendHidMouseClick(2)">RIGHT CLICK</button>
+                </div>
+            </div>
+        </div>
+
         <!-- STA CONNECTION -->
         <div id="view-sta" class="view-container">
             <h2 data-i18n="sta_connection_title">Target Connection (STA)</h2>
@@ -1422,6 +1746,59 @@
             </div>
         </div>
 
+        <!-- WHITELIST (FIXED + TEMP) -->
+        <div id="view-whitelist" class="view-container">
+            <h2>Whitelist Management</h2>
+            <div class="card">
+                <p style="font-size:0.85rem; color:#aaa; margin-top:0;">
+                    Manage protected targets. <strong>Fixed</strong> entries persist in NVS flash; <strong>Temp</strong> entries live in RAM until reboot.
+                </p>
+
+                <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+                    <select id="wl-scope" style="width:auto; min-width:145px;">
+                        <option value="fixed">FIXED (NVS)</option>
+                        <option value="temp">TEMP (RAM)</option>
+                    </select>
+                    <select id="wl-type" onchange="updateWhitelistPlaceholder()" style="width:auto; min-width:140px;">
+                        <option value="0">MAC / BSSID</option>
+                        <option value="1">SSID</option>
+                        <option value="2">HOSTNAME</option>
+                    </select>
+                    <input type="text" id="wl-value" placeholder="AA:BB:CC:DD:EE:FF" style="flex:2; min-width:200px;">
+                    <input type="text" id="wl-label" placeholder="Label (e.g. My Phone)" style="flex:1; min-width:150px;">
+                    <button type="button" onclick="addWhitelistFromTab()" style="margin:0;">+ ADD</button>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+                    <div style="font-size:0.75rem; color:#888;">
+                        Fixed: <strong id="wl-fixed-count" style="color:var(--accent);">0/10</strong> · 
+                        Temp: <strong id="wl-temp-count" style="color:#ffab40;">0/10</strong>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="secondary" onclick="clearWhitelistScope('temp')" style="padding:5px 10px; font-size:0.7rem; margin:0;">CLEAR TEMP</button>
+                        <button type="button" class="danger" onclick="clearWhitelistScope('fixed')" style="padding:5px 10px; font-size:0.7rem; margin:0;">CLEAR FIXED</button>
+                    </div>
+                </div>
+
+                <div style="border:1px solid #333; border-radius:4px; overflow-x:auto;">
+                    <table class="wifi-table" style="font-family:'Courier New', monospace; font-size:0.85rem;">
+                        <thead style="background:#181818;">
+                            <tr>
+                                <th style="width:125px;">Storage</th>
+                                <th style="width:95px;">Type</th>
+                                <th>Value</th>
+                                <th>Label</th>
+                                <th style="text-align:center; width:100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unified-wl-body">
+                            <tr><td colspan="5" style="text-align:center; padding:15px; color:#666;">No whitelist entries configured.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- HADNSHAKES -->
         <div id="view-handshakes" class="view-container">
             <h2 data-i18n="captured_handshakes">Captured Handshakes</h2>
@@ -1468,8 +1845,16 @@
             <h2 data-i18n="configuration_title">Configuration</h2>
             <div class="card">
                 <form id="hotspot-form" onsubmit="handleSettings(event)">
-                    <label data-i18n="mgmt_ap_ssid">Management AP SSID</label>
-                    <input type="text" id="ssid" name="ssid">
+                    <div>
+                        <label data-i18n="mgmt_ap_ssid">Management AP SSID</label>
+                        <div style="display:flex; gap:10px; align-items:center;">
+                            <input type="text" id="ssid" name="ssid">
+                            <div style="display:flex; align-items:center; gap:5px; background:#121212; padding:8px; border:1px solid #444; border-radius:4px; height: 42px; box-sizing: border-box;">
+                                <input type="checkbox" id="hidden_ssid" name="hidden_ssid" style="width:auto; margin:0;">
+                                <span style="font-size:0.8rem; color:#aaa; font-weight:bold;" data-i18n="hidden_ssid">Hide SSID</span>
+                            </div>
+                        </div>
+                    </div>
                     <label data-i18n="password">Password</label>
                     <input type="text" id="password" name="password">
                     <label data-i18n="channel">Channel</label>
@@ -1544,6 +1929,21 @@
             BLE_DEVICES_CLEAR: 29,
             START_BLE_SPAM: 30,
             STOP_BLE_SPAM: 31,
+            GET_SCANNED_AP: 32,
+            GET_WHITELIST: 33,
+            ADD_WHITELIST: 34,
+            REMOVE_WHITELIST: 35,
+            CLEAR_WHITELIST: 36,
+            HID_RUN_SCRIPT: 37,
+            HID_STOP_SCRIPT: 38,
+            HID_KEY_TEXT: 39,
+            HID_KEY_COMBO: 40,
+            HID_MOUSE_MOVE: 41,
+            HID_MOUSE_CLICK: 42,
+            HID_LIST_SCRIPTS: 43,
+            HID_GET_SCRIPT: 44,
+            HID_SAVE_SCRIPT: 45,
+            HID_DELETE_SCRIPT: 46,
         };
 
         // Stato globale
@@ -1554,6 +1954,7 @@
         let statusInterval = null;
         let reconPollingInterval = null;
         let isReconRunning = false;
+        let reconTarget = null;
         let currentTarget = null;
         let karmaInterval = null;
         let ssidFinderInterval = null;
@@ -1687,6 +2088,8 @@
                 if (viewId === 'view-settings') loadApSettings();
                 if (viewId === 'view-passwords') fetchPasswords();
                 if (viewId === 'view-deauth') updateDeauthUI();
+                if (viewId === 'view-whitelist' || viewId === 'view-deauth') fetchWhitelist();
+                if (viewId === 'view-badusb') fetchSavedHidScripts();
                 
                 // Se è Recon, aggiorna i dati ma non bloccare l'interfaccia
                 if (viewId === 'view-recon') {
@@ -1905,12 +2308,27 @@
                 if (statusInterval) clearInterval(statusInterval);
                 if (reconPollingInterval) clearInterval(reconPollingInterval);
                 document.querySelector('.top-bar').style.borderBottom = "1px solid var(--border)";
-                statusInterval = setInterval(requestSystemStatus, 2000);
+                
+                // Sincronizza subito lo stato dei pulsanti alla riconnessione
+                requestSystemStatus();
+                if (snifferActive) {
+                    sendCommand(CMD.START_PACKET_ANALYZER).catch(() => {});
+                }
+                
+                statusInterval = setInterval(() => {
+                    if (document.hidden) return;
+                    requestSystemStatus();
+                }, 5000);
+                
                 // Alternate polling
                 reconPollingInterval = setInterval(() => {
+                    if (document.hidden) return;
                     fetchReconDataAp();
-                    setTimeout(fetchReconDataCli, 2000);
+                    setTimeout(fetchReconDataCli, 5000);
                 }, 5000);
+
+                /* Load whitelist */
+                fetchWhitelist();
             };
 
             ws.onclose = () => {
@@ -1918,7 +2336,7 @@
                 log("Connection lost. Reconnecting...", "error");
                 showToast("Connection Lost - Check WiFi");
                 document.querySelector('.top-bar').style.borderBottom = "2px solid var(--danger)";
-                setTimeout(connectWS, 3000);
+                setTimeout(connectWS, 10000);
             };
 
             ws.onerror = (err) => {
@@ -1968,7 +2386,7 @@
                 setTimeout(() => {
                     if (pendingRequests.has(id)) {
                         pendingRequests.delete(id);
-                        reject("Timeout waiting for ESP32");
+                        reject("no reply from the ESP32 (frame lost, command may still have run)");
                     }
                 }, 30000); 
             });
@@ -2278,6 +2696,24 @@
                         if(staSsidEl) staSsidEl.innerText = currentTranslations["status_none"] || "NONE";
                     }
                 }
+                // --- SINCRONIZZAZIONE STATO SNIFFER (RECON & PACKET ANALYZER) ---
+                if (data.sniffer_running !== undefined) {
+                    const running = Boolean(data.sniffer_running);
+
+                    // Sincronizza sempre Recon (Airodump)
+                    if (isReconRunning !== running) {
+                        setReconUIState(running);
+                    }
+
+                    // Sincronizza Packet Analyzer:
+                    // - Se lo sniffer sull'ESP è fermo (running === false), disattiva sempre i pulsanti del Packet Analyzer
+                    // - Se è attivo (running === true), attivali se sei sul tab Packet Analyzer o se era già attivo
+                    if (!running) {
+                        if (snifferActive) setSnifferUIState(false);
+                    } else if (document.getElementById('view-sniffer').classList.contains('active') || snifferActive) {
+                        if (!snifferActive) setSnifferUIState(true);
+                    }
+                }
             } catch (e) { console.error(e); }
         }
 
@@ -2330,6 +2766,12 @@
                 document.getElementById('password').value = data.password || '';
                 document.getElementById('channel').value = data.channel || 1;
                 document.getElementById('tx_rate').value = data.tx_rate !== undefined ? data.tx_rate : 15;
+                document.getElementById('hidden_ssid').checked = data.hidden_ssid || 0;
+                if (data.hidden_ssid) {
+                    document.getElementById('ssid').disabled = true;
+                } else {
+                    document.getElementById('ssid').disabled = false;
+                }
             } catch (err) { log("Error loading settings", "error"); }
         }
 
@@ -2339,42 +2781,87 @@
             const password = document.getElementById('password').value;
             const channel = parseInt(document.getElementById('channel').value);
             const tx_rate = parseInt(document.getElementById('tx_rate').value);
-
+            const hidden_ssid = document.getElementById('hidden_ssid').checked ? 1 : 0;
             try {
                 showToast("Saving...");
-                const res = await sendCommand(CMD.SET_AP_SETTINGS, { ssid, password, channel, tx_rate });
+                const res = await sendCommand(CMD.SET_AP_SETTINGS, { ssid, password, channel, tx_rate, hidden_ssid });
                 if(res.status === "ok") { showToast("Settings Saved!"); }
             } catch (err) { showToast("Error saving settings"); }
         }
 
         function selectTarget(ssid, bssid, channel, signal, authmode) {
             currentTarget = { ssid, bssid, channel, signal, authmode };
-            document.getElementById('current-target-ssid').innerText = ssid;
-            document.getElementById('current-target-bssid').innerText = bssid;
-            document.getElementById('home-ssid').innerText = ssid;
+            const cleanBssid = (bssid || '').toUpperCase();
+            const cleanSsid = (ssid || '').trim();
+            const targetCh = parseInt(channel) || 1;
+
+            // 1. Home & Evil Twin
+            document.getElementById('current-target-ssid').innerText = cleanSsid || '[Hidden SSID]';
+            document.getElementById('current-target-bssid').innerText = cleanBssid;
+            document.getElementById('home-ssid').innerText = cleanSsid || '[Hidden SSID]';
+
             const ssfSsid = document.getElementById('ssf-target-ssid');
-            if(ssfSsid) {
-                if (ssid && ssid.trim() !== "") {
-                    ssfSsid.innerText = ssid;
+            if (ssfSsid) {
+                if (cleanSsid !== "") {
+                    ssfSsid.innerText = cleanSsid;
                     ssfSsid.style.color = "white";
                 } else {
                     ssfSsid.innerText = "[Hidden SSID]";
                     ssfSsid.style.color = "#666";
                 }
-                document.getElementById('ssf-target-bssid').innerText = bssid;
-                document.getElementById('ssf-target-ch').innerText = channel;
+                document.getElementById('ssf-target-bssid').innerText = cleanBssid;
+                document.getElementById('ssf-target-ch').innerText = targetCh;
             }
 
+            // 2. Target Connection (STA)
             const staSsidInput = document.getElementById('sta-ssid');
             if (staSsidInput) {
-                staSsidInput.value = ssid || "";
+                staSsidInput.value = cleanSsid;
             }
 
-            showToast(`Target Selected: ${ssid || '[Hidden SSID]'}`);
-            
+            // 3. Packet Analyzer (Canale + Filtri Display)
+            const sniffChan = document.getElementById('sniff-chan');
+            const sniffHop = document.getElementById('sniff-hop');
+            if (sniffChan && !sniffChan.disabled) {
+                sniffChan.value = targetCh;
+            }
+            if (sniffHop && !sniffHop.disabled) {
+                sniffHop.checked = false;
+            }
+            const filterSrc = document.getElementById('disp-filter-src');
+            const filterDst = document.getElementById('disp-filter-dst');
+            const filterSsid = document.getElementById('disp-filter-ssid');
+            if (filterSrc) filterSrc.value = cleanBssid;
+            if (filterDst) filterDst.value = '';
+            if (filterSsid) filterSsid.value = cleanSsid;
+
+            // 4. Recon / Airodump (Canale + Input MAC Target)
+            const reconChan = document.getElementById('recon-chan');
+            const reconInput = document.getElementById('recon-target-input');
+            if (reconChan && !reconChan.disabled) {
+                reconChan.value = targetCh;
+            }
+            if (reconInput && !isReconRunning) {
+                reconInput.value = cleanBssid;
+            }
+
+            // 5. Deauther (Modalità Single + Preselezione Canale)
+            const deauthMode = document.getElementById('deauth-mode');
+            const deauthBroadcastCh = document.getElementById('deauth-broadcast-channel');
+            if (deauthMode) {
+                deauthMode.value = 'single';
+            }
+            if (deauthBroadcastCh) {
+                deauthBroadcastCh.value = targetCh;
+            }
+            updateDeauthUI();
+
+            showToast(`Target Selected: ${cleanSsid || '[Hidden SSID]'} (CH ${targetCh})`);
+            log(`Target propagated across modules: ${cleanSsid || '[Hidden]'} [${cleanBssid}] on CH ${targetCh}`, "info");
+
+            // Passa alla vista Evil Twin come nel flusso originale
             const evilTwinMenu = document.querySelectorAll('.menu-item')[3]; 
             showView('view-eviltwin', evilTwinMenu);
-            if(document.getElementById('view-deauth').classList.contains('active')) updateDeauthUI();
         }
 
         function updateDeauthUI() {
@@ -2448,7 +2935,7 @@
                 await sendCommand(CMD.KARMA_ATTACK_SCAN, { start_stop: 1 });
                 showToast("Scanning Probes...");
                 if(karmaInterval) clearInterval(karmaInterval);
-                karmaInterval = setInterval(fetchKarmaProbes, 4000);
+                karmaInterval = setInterval(fetchKarmaProbes, 10000);
             } catch(e) {
                 log("Error starting scan: " + e, "error");
             }
@@ -2564,15 +3051,13 @@
         }
         
         async function startCapture() {
-            const btnStart = document.getElementById('btn-sniff-start');
-            const btnStop = document.getElementById('btn-sniff-stop');
-            
             const type = parseInt(document.getElementById('sniff-type').value);
             const subtype = parseInt(document.getElementById('sniff-subtype').value);
             const channel = parseInt(document.getElementById('sniff-chan').value);
             const hopping = document.getElementById('sniff-hop').checked;
 
             log(`Starting Sniffer: CH=${hopping?'HOP':channel}, Type=${type}, Sub=${subtype}`, "info");
+            setSnifferUIState(true);
 
             try {
                 // 1. Invia PRIMA il comando di Start Sniffer (applica filtri, canale, ecc)
@@ -2585,209 +3070,31 @@
 
                 // 2. Invia POI il comando per agganciare il Packet Analyzer
                 await sendCommand(CMD.START_PACKET_ANALYZER);
-
-                snifferActive = true;
                 showToast("Packet Analyzer Started");
-                
-                // Aggiorna la UI
-                btnStart.disabled = true; btnStart.style.opacity = "0.5"; btnStart.style.cursor = "not-allowed";
-                btnStop.disabled = false; btnStop.style.opacity = "1"; btnStop.style.cursor = "pointer";
-
-                document.getElementById('sniff-chan').disabled = true;
-                document.getElementById('sniff-hop').disabled = true;
-                document.getElementById('sniff-type').disabled = true;
-                document.getElementById('sniff-subtype').disabled = true;
             } catch (err) {
-                showToast("Error starting analyzer: " + err);
-                log("Packet Analyzer Start Error: " + err, "error");
+                const msg = String(err);
+                // Se la risposta è andata persa per il cambio canale, il comando sull'ESP è comunque partito
+                if (msg.includes("not connected") || msg.includes("frame lost")) {
+                    log("Radio switched channel (WS reconnecting), sniffer active.", "warning");
+                } else {
+                    setSnifferUIState(false);
+                    showToast("Error starting analyzer: " + err);
+                    log("Packet Analyzer Start Error: " + err, "error");
+                }
             }
         }
 
         async function stopCapture() {
-            const btnStart = document.getElementById('btn-sniff-start');
-            const btnStop = document.getElementById('btn-sniff-stop');
-
             try {
-                // 1. Invia PRIMA il comando per sganciare il Packet Analyzer
                 await sendCommand(CMD.STOP_PACKET_ANALYZER);
-
-                // 2. Invia POI il comando per fermare lo Sniffer radio
                 await sendCommand(CMD.STOP_RAW_SNIFFER);
-
-                snifferActive = false;
+                setSnifferUIState(false);
                 showToast("Packet Analyzer Stopped");
                 log("Packet Analyzer stopped.", "warning");
-
-                // Aggiorna la UI
-                btnStart.disabled = false; btnStart.style.opacity = "1"; btnStart.style.cursor = "pointer";
-                btnStop.disabled = true; btnStop.style.opacity = "0.5"; btnStop.style.cursor = "not-allowed";
-
-                document.getElementById('sniff-chan').disabled = false;
-                document.getElementById('sniff-hop').disabled = false;
-                document.getElementById('sniff-type').disabled = false;
-                document.getElementById('sniff-subtype').disabled = false;
-                
-                updateSubtypes();
             } catch (err) {
+                setSnifferUIState(false);
                 log("Packet Analyzer Stop Error: " + err, "error");
             }
-        }
-        
-        // ==========================================
-        // RECON: FETCH ACCESS POINTS
-        // ==========================================
-        async function fetchReconDataAp() {
-            try {
-                const res = await sendCommand(CMD.GET_RECON_DATA_AP);
-                if (!res.aps) return;
-                // Il firmware manda ogni AP come array posizionale (meno byte
-                // sul filo, meno malloc su un device con poca RAM) invece che
-                // come oggetto con chiavi ripetute: [ssid, bssid, rssi, ch,
-                // pkts, bytes, sec, hs] -- vedi api_get_recon_data_aps() in
-                // server_api.c. Lo riportiamo subito a oggetti con le stesse
-                // chiavi di sempre cosi' il resto della UI non cambia.
-                lastApsData = res.aps.map(row => ({
-                    ssid: row[0], bssid: row[1], rssi: row[2], ch: row[3],
-                    pkts: row[4], bytes: row[5], sec: row[6], hs: row[7]
-                }));
-
-                // Aggiorniamo la mappa BSSID -> SSID e la mappa dei conteggi
-                const clientCountMap = {};
-                lastClientsData.forEach(cli => {
-                    const bssidUpper = cli.bssid.toUpperCase();
-                    clientCountMap[bssidUpper] = (clientCountMap[bssidUpper] || 0) + 1;
-                });
-
-                const apBody = document.getElementById('recon-ap-body');
-                apBody.innerHTML = '';
-                
-                lastApsData.sort((a, b) => b.rssi - a.rssi).forEach(ap => {
-                    const bssidUpper = ap.bssid.toUpperCase();
-                    apMap[bssidUpper] = (ap.ssid && ap.ssid.trim() !== "") ? ap.ssid : `<span style="color:#666">&lt;hidden&gt;</span>`;
-                    const cliCount = clientCountMap[bssidUpper] || 0;
-
-                    // --- HOOK PER L'SSID FINDER ---
-                    if (isSsidFinderRunning && currentTarget && bssidUpper === currentTarget.bssid.toUpperCase()) {
-                        // Se l'AP ha un nome valido e l'avevamo segnato come nascosto...
-                        if (ap.ssid && ap.ssid.trim() !== "") {
-                            const tbody = document.getElementById('ssid-finder-body');
-                            if (!tbody.innerHTML.includes(ap.ssid)) { // Evitiamo doppi inserimenti
-                                tbody.innerHTML = `
-                                    <tr>
-                                        <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
-                                        <td style="font-weight:bold; color:var(--accent); font-size:1.1rem;">${ap.ssid}</td>
-                                        <td style="color:white;">${ap.ch}</td>
-                                    </tr>
-                                `;
-                                log(`HIDDEN SSID REVEALED: ${ap.ssid} (${bssidUpper})`, "success");
-                                showToast(`SSID Found: ${ap.ssid}!`);
-                                
-                                // Autoseleziona il nuovo target con il nome corretto
-                                selectTarget(ap.ssid, bssidUpper, ap.ch, ap.rssi, ap.authmode_code);
-                            }
-                        }
-                    }
-                    // -----------------------------
-
-                    let hsText = "-", hsColor = "#444";
-                    if (ap.hs === 2) { hsText = "WPA"; hsColor = "#00e676"; }
-                    else if (ap.hs === 1) { hsText = "PMKID"; hsColor = "#ffab40"; }
-
-                    apBody.innerHTML += `
-                        <tr>
-                            <td style="font-weight:bold; ${(ap.ssid && ap.ssid.trim()) !== "" ? 'color:#fff;' : 'color:#666;'}">${(ap.ssid && ap.ssid.trim()) !== "" ? ap.ssid : '[Hidden SSID]'}</td>
-                            <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
-                            <td style="color:${ap.rssi > -70 ? '#00e676' : (ap.rssi > -85 ? '#ffab40' : '#ff5252')}">${ap.rssi}</td>
-                            <td style="color:#fff;">${ap.ch}</td>
-                            <td>${ap.pkts}</td>
-                            <td style="color:#00bcd4; font-weight:bold;">${cliCount}</td>
-                            <td style="color:#aaa;">${formatBigNumber(ap.bytes)}</td>
-                            <td>${ap.sec}</td>
-                            <td style="color:${hsColor}; font-weight:bold; font-size:0.75rem;">${hsText}</td>
-                        </tr>
-                    `;
-                });
-
-                updateTargetMonitors();
-                renderHandshakeBank();
-            } catch(e) { console.warn("AP Fetch Error:", e); }
-        }
-
-        // ==========================================
-        // RECON: FETCH CLIENTS
-        // ==========================================
-        async function fetchReconDataCli() {
-            try {
-                const res = await sendCommand(CMD.GET_RECON_DATA_CLI);
-                if (!res.clients) return;
-                // Stesso formato compatto degli AP: [mac, bssid, ch, rssi,
-                // pkts, bytes, probes] -- vedi api_get_recon_data_clients()
-                // in server_api.c.
-                lastClientsData = res.clients.map(row => ({
-                    mac: row[0], bssid: row[1], ch: row[2], rssi: row[3],
-                    pkts: row[4], bytes: row[5], probes: row[6]
-                }));
-
-                const cliBody = document.getElementById('recon-cli-body');
-                const karmaBody = document.getElementById('karma-scan-body');
-                cliBody.innerHTML = '';
-                let karmaHtml = ''; // Variabile per accumulare l'HTML della tabella Karma
-                
-                lastClientsData.sort((a, b) => {
-                    const bssidCompare = a.bssid.localeCompare(b.bssid);
-                    if (bssidCompare !== 0) return bssidCompare;
-                    return b.rssi - a.rssi;
-                }).forEach(cli => {
-                    const bssidUpper = cli.bssid.toUpperCase();
-                    const macUpper = cli.mac.toUpperCase();
-                    let associatedApName = (bssidUpper === "FF:FF:FF:FF:FF:FF") ? 
-                        '<span style="color:#666">(Not Associated)</span>' : 
-                        (apMap[bssidUpper] || `<span style="color:#888; font-family:monospace;">${bssidUpper}</span>`);
-
-                    cliBody.innerHTML += `
-                        <tr>
-                            <td style="color:#fff; font-weight:bold; font-family:monospace;">${macUpper}</td>
-                            <td style="color:#00e676; font-weight:bold;">${associatedApName}</td>
-                            <td style="color:#fff;">${cli.ch}</td>
-                            <td style="color:${cli.rssi > -70 ? '#00e676' : (cli.rssi > -85 ? '#ffab40' : '#ff5252')}">${cli.rssi}</td>
-                            <td style="color:#fff;">${Array.isArray(cli.probes) ? cli.probes.map(escapeHtml).join(', ') : ''}</td>
-                            <td>${cli.pkts}</td>
-                            <td style="color:#aaa;">${formatBigNumber(cli.bytes)}</td>
-                        </tr>
-                    `;
-
-                    // --- Popolamento automatico lista Karma Probes ---
-                    if (Array.isArray(cli.probes) && cli.probes.length > 0) {
-                        cli.probes.forEach(probeSsid => {
-                            if (!probeSsid) return;
-                            const safeSsid = probeSsid.replace(/'/g, "\\'");
-                            
-                            karmaHtml += `
-                                <tr>
-                                    <td style="font-family:monospace; color:#aaa;">${macUpper}</td>
-                                    <td style="font-weight:bold; color:white;">${escapeHtml(probeSsid)}</td>
-                                    <td>${cli.rssi}</td>
-                                    <td>${cli.ch}</td>
-                                    <td>
-                                        <button class="danger" style="padding:4px 8px; font-size:0.7rem;"
-                                            onclick="launchKarmaAttack('${safeSsid}', ${cli.ch})">ATTACK</button>
-                                    </td>
-                                </tr>
-                            `;
-                        });
-                    }
-                });
-
-                if (karmaBody) {
-                    if (karmaHtml !== '') {
-                        karmaBody.innerHTML = karmaHtml;
-                    } else if (!karmaInterval) {
-                        karmaBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color:#666;" data-i18n="click_scan_probes">No probes detected yet. Start Recon or Karma scan...</td></tr>';
-                    }
-                }
-                
-                updateTargetMonitors();
-            } catch(e) { console.warn("CLI Fetch Error:", e); }
         }
 
         async function connectSta() {
@@ -2882,6 +3189,339 @@
         // ==========================================
         // RECON: START / STOP CONTROLS
         // ==========================================
+        function isValidMac(mac) {
+            return /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(mac);
+        }
+
+        function applyManualReconTarget() {
+            const input = document.getElementById('recon-target-input');
+            const mac = input.value.trim().toUpperCase();
+            if (!isValidMac(mac)) {
+                showToast("Invalid MAC format (use AA:BB:CC:DD:EE:FF)");
+                return;
+            }
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+            lockReconTarget(mac, chanVal, 'MANUAL');
+        }
+
+        async function lockReconTarget(mac, ch, type = 'CLIENT') {
+            const cleanMac = mac.toUpperCase();
+            const targetCh = parseInt(ch) || 0;
+            const hopping = (targetCh === 0);
+
+            reconTarget = { mac: cleanMac, ch: targetCh, type: type };
+            document.getElementById('recon-target-input').value = cleanMac;
+            if (targetCh > 0) {
+                document.getElementById('recon-chan').value = targetCh;
+            }
+
+            updateReconLockUI();
+            setReconUIState(true);
+            log(`Locking passive recon on ${type}: ${cleanMac} (${hopping ? 'HOP' : 'CH ' + targetCh})`, "warning");
+
+            try {
+                await sendCommand(CMD.STOP_RAW_SNIFFER).catch(() => {});
+                await sendCommand(CMD.START_RAW_SNIFFER, {
+                    type: 0,
+                    subtype: 0,
+                    channel: hopping ? 1 : targetCh,
+                    hopping: hopping,
+                    mac: cleanMac,
+                    bssid: cleanMac,
+                    target_type: type.toLowerCase()
+                });
+
+                showToast(`Sniffing locked on ${cleanMac}`);
+                fetchReconDataAp();
+                fetchReconDataCli();
+            } catch (e) {
+                const msg = String(e);
+                if (!msg.includes("not connected") && !msg.includes("frame lost")) {
+                    setReconUIState(false);
+                    log("Lock error: " + e, "error");
+                    showToast("Error locking target");
+                }
+            }
+        }
+
+        async function clearReconTarget() {
+            reconTarget = null;
+            document.getElementById('recon-target-input').value = '';
+            updateReconLockUI();
+
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+            const hopping = (chanVal === 0);
+
+            try {
+                if (isReconRunning) {
+                    await sendCommand(CMD.STOP_RAW_SNIFFER).catch(() => {});
+                    await sendCommand(CMD.START_RAW_SNIFFER, {
+                        type: 0,
+                        subtype: 0,
+                        channel: hopping ? 1 : chanVal,
+                        hopping: hopping
+                    });
+                }
+                showToast("Target filter cleared");
+                log("Recon target filter removed.", "info");
+                fetchReconDataAp();
+                fetchReconDataCli();
+            } catch (e) {
+                log("Clear target error: " + e, "error");
+            }
+        }
+
+        function updateReconLockUI() {
+            const chip = document.getElementById('recon-lock-chip');
+            if (!chip) return;
+            if (reconTarget) {
+                chip.style.display = 'inline-flex';
+                const chLabel = reconTarget.ch > 0 ? `CH ${reconTarget.ch}` : 'HOP';
+                document.getElementById('recon-lock-text').innerText = `🎯 [${reconTarget.type}] ${reconTarget.mac} (${chLabel})`;
+            } else {
+                chip.style.display = 'none';
+            }
+        }
+
+        function startRecon() {
+            const manualMac = document.getElementById('recon-target-input').value.trim().toUpperCase();
+            const chanVal = parseInt(document.getElementById('recon-chan').value) || 0;
+
+            if (manualMac !== "") {
+                if (!isValidMac(manualMac)) {
+                    showToast("Invalid MAC format");
+                    return;
+                }
+                lockReconTarget(manualMac, chanVal, reconTarget ? reconTarget.type : 'MANUAL');
+                return;
+            }
+
+            const hopping = (chanVal === 0);
+            const channel = hopping ? 1 : chanVal;
+
+            log(`Starting Airodump (airodump-ng): CH=${hopping ? 'HOPPING' : channel}`, "info");
+            setReconUIState(true);
+
+            const payload = {
+                type: 0,
+                subtype: 0,
+                channel: channel,
+                hopping: hopping
+            };
+
+            if (reconTarget) {
+                payload.mac = reconTarget.mac;
+                payload.bssid = reconTarget.mac;
+            }
+
+            sendCommand(CMD.START_RAW_SNIFFER, payload).then(() => {
+                showToast("Airodump Started");
+            }).catch(err => {
+                const msg = String(err);
+                if (msg.includes("not connected") || msg.includes("frame lost")) {
+                    log("Radio switched channel (WS reconnecting), recon active.", "warning");
+                } else {
+                    setReconUIState(false);
+                    showToast("Error starting Airodump");
+                    log("Airodump Start Error: " + err, "error");
+                }
+            });
+        }
+
+        function setSnifferUIState(running) {
+            snifferActive = running;
+            const btnStart = document.getElementById('btn-sniff-start');
+            const btnStop = document.getElementById('btn-sniff-stop');
+            if (!btnStart || !btnStop) return;
+
+            btnStart.disabled = running;
+            btnStart.style.opacity = running ? "0.5" : "1";
+            btnStart.style.cursor = running ? "not-allowed" : "pointer";
+
+            btnStop.disabled = !running;
+            btnStop.style.opacity = running ? "1" : "0.5";
+            btnStop.style.cursor = running ? "pointer" : "not-allowed";
+
+            document.getElementById('sniff-chan').disabled = running;
+            document.getElementById('sniff-hop').disabled = running;
+            document.getElementById('sniff-type').disabled = running;
+            if (running) {
+                document.getElementById('sniff-subtype').disabled = true;
+            } else {
+                updateSubtypes();
+            }
+        }
+
+        function setReconUIState(running) {
+            isReconRunning = running;
+            const btnStart = document.getElementById('btn-recon-start');
+            const btnStop = document.getElementById('btn-recon-stop');
+            const chanSel = document.getElementById('recon-chan');
+            if (!btnStart || !btnStop) return;
+
+            btnStart.disabled = running;
+            btnStart.style.opacity = running ? "0.5" : "1";
+            btnStart.style.cursor = running ? "not-allowed" : "pointer";
+
+            btnStop.disabled = !running;
+            btnStop.style.opacity = running ? "1" : "0.5";
+            btnStop.style.cursor = running ? "pointer" : "not-allowed";
+
+            if (chanSel) chanSel.disabled = running;
+        }
+
+        async function fetchReconDataAp() {
+            try {
+                const res = await sendCommand(CMD.GET_RECON_DATA_AP);
+                if (!res.aps) return;
+
+                lastApsData = res.aps.map(row => ({
+                    ssid: row[0], bssid: row[1], rssi: row[2], ch: row[3],
+                    pkts: row[4], bytes: row[5], sec: row[6], hs: row[7]
+                }));
+
+                const clientCountMap = {};
+                lastClientsData.forEach(cli => {
+                    const bssidUpper = cli.bssid.toUpperCase();
+                    clientCountMap[bssidUpper] = (clientCountMap[bssidUpper] || 0) + 1;
+                });
+
+                const apBody = document.getElementById('recon-ap-body');
+                apBody.innerHTML = '';
+
+                lastApsData.sort((a, b) => b.rssi - a.rssi).forEach(ap => {
+                    const bssidUpper = ap.bssid.toUpperCase();
+                    apMap[bssidUpper] = (ap.ssid && ap.ssid.trim() !== "") ? ap.ssid : `<span style="color:#666">&lt;hidden&gt;</span>`;
+                    const cliCount = clientCountMap[bssidUpper] || 0;
+
+                    if (isSsidFinderRunning && currentTarget && bssidUpper === currentTarget.bssid.toUpperCase()) {
+                        if (ap.ssid && ap.ssid.trim() !== "") {
+                            const tbody = document.getElementById('ssid-finder-body');
+                            if (tbody && !tbody.innerHTML.includes(ap.ssid)) {
+                                tbody.innerHTML = `
+                                    <tr>
+                                        <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
+                                        <td style="font-weight:bold; color:var(--accent); font-size:1.1rem;">${ap.ssid}</td>
+                                        <td style="color:white;">${ap.ch}</td>
+                                    </tr>
+                                `;
+                                log(`HIDDEN SSID REVEALED: ${ap.ssid} (${bssidUpper})`, "success");
+                                showToast(`SSID Found: ${ap.ssid}!`);
+                                selectTarget(ap.ssid, bssidUpper, ap.ch, ap.rssi, ap.authmode_code);
+                            }
+                        }
+                    }
+
+                    let hsText = "-", hsColor = "#444";
+                    if (ap.hs === 2) { hsText = "WPA"; hsColor = "#00e676"; }
+                    else if (ap.hs === 1) { hsText = "PMKID"; hsColor = "#ffab40"; }
+
+                    const isLocked = reconTarget && reconTarget.mac === bssidUpper;
+                    const rowStyle = isLocked ? 'background: rgba(0, 230, 118, 0.08);' : '';
+
+                    apBody.innerHTML += `
+                        <tr style="${rowStyle}">
+                            <td style="font-weight:bold; ${(ap.ssid && ap.ssid.trim()) !== "" ? 'color:#fff;' : 'color:#666;'}">${(ap.ssid && ap.ssid.trim()) !== "" ? ap.ssid : '[Hidden SSID]'}</td>
+                            <td style="color:#aaa; font-family:monospace;">${bssidUpper}</td>
+                            <td style="color:${ap.rssi > -70 ? '#00e676' : (ap.rssi > -85 ? '#ffab40' : '#ff5252')}">${ap.rssi}</td>
+                            <td style="color:#fff;">${ap.ch}</td>
+                            <td>${ap.pkts}</td>
+                            <td style="color:#00bcd4; font-weight:bold;">${cliCount}</td>
+                            <td style="color:#aaa;">${formatBigNumber(ap.bytes)}</td>
+                            <td>${ap.sec}</td>
+                            <td style="color:${hsColor}; font-weight:bold; font-size:0.75rem;">${hsText}</td>
+                            <td>
+                                <button class="${isLocked ? 'danger' : 'secondary'}" 
+                                        style="padding:3px 8px; margin:0; font-size:0.65rem;"
+                                        onclick="${isLocked ? 'clearReconTarget()' : `lockReconTarget('${bssidUpper}', ${ap.ch}, 'AP')`}">
+                                    ${isLocked ? 'UNLOCK' : 'LOCK'}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                updateTargetMonitors();
+                renderHandshakeBank();
+            } catch(e) { console.warn("AP Fetch Error:", e); }
+        }
+
+        async function fetchReconDataCli() {
+            try {
+                const res = await sendCommand(CMD.GET_RECON_DATA_CLI);
+                if (!res.clients) return;
+
+                lastClientsData = res.clients.map(row => ({
+                    mac: row[0], bssid: row[1], ch: row[2], rssi: row[3],
+                    pkts: row[4], bytes: row[5], probes: row[6]
+                }));
+
+                const cliBody = document.getElementById('recon-cli-body');
+                cliBody.innerHTML = '';
+
+                // Se c'è un target client bloccato, lo filtriamo anche lato UI nel caso arrivino pacchetti residui in buffer
+                let displayClients = lastClientsData;
+                if (reconTarget && (reconTarget.type === 'CLIENT' || reconTarget.type === 'MANUAL')) {
+                    const filtered = lastClientsData.filter(c => 
+                        c.mac.toUpperCase() === reconTarget.mac || c.bssid.toUpperCase() === reconTarget.mac
+                    );
+                    if (filtered.length > 0) displayClients = filtered;
+                }
+
+                displayClients.sort((a, b) => {
+                    const bssidCompare = a.bssid.localeCompare(b.bssid);
+                    if (bssidCompare !== 0) return bssidCompare;
+                    return b.rssi - a.rssi;
+                }).forEach(cli => {
+                    const bssidUpper = cli.bssid.toUpperCase();
+                    const macUpper = cli.mac.toUpperCase();
+                    let associatedApName = (bssidUpper === "FF:FF:FF:FF:FF:FF") ? 
+                        '<span style="color:#666">(Not Associated)</span>' : 
+                        (apMap[bssidUpper] || `<span style="color:#888; font-family:monospace;">${bssidUpper}</span>`);
+
+                    const isLocked = reconTarget && reconTarget.mac === macUpper;
+                    const rowStyle = isLocked ? 'background: rgba(0, 230, 118, 0.12);' : '';
+
+                    cliBody.innerHTML += `
+                        <tr style="${rowStyle}">
+                            <td style="color:${isLocked ? 'var(--accent)' : '#fff'}; font-weight:bold; font-family:monospace;">${macUpper}</td>
+                            <td style="color:#00e676; font-weight:bold;">${associatedApName}</td>
+                            <td style="color:#fff;">${cli.ch}</td>
+                            <td style="color:${cli.rssi > -70 ? '#00e676' : (cli.rssi > -85 ? '#ffab40' : '#ff5252')}">${cli.rssi}</td>
+                            <td style="color:#fff;">${Array.isArray(cli.probes) ? cli.probes.map(escapeHtml).join(', ') : ''}</td>
+                            <td>${cli.pkts}</td>
+                            <td style="color:#aaa;">${formatBigNumber(cli.bytes)}</td>
+                            <td>
+                                <button class="${isLocked ? 'danger' : ''}" 
+                                        style="padding:3px 8px; margin:0; font-size:0.65rem;"
+                                        onclick="${isLocked ? 'clearReconTarget()' : `lockReconTarget('${macUpper}', ${cli.ch}, 'CLIENT')`}">
+                                    ${isLocked ? 'UNLOCK' : 'SNIFF CLIENT'}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                fetchKarmaProbes();
+                updateTargetMonitors();
+            } catch(e) { console.warn("CLI Fetch Error:", e); }
+        }
+
+        function clearReconData() {
+            lastApsData = [];
+            lastClientsData = [];
+            apMap = {};
+            
+            const apBody = document.getElementById('recon-ap-body');
+            if(apBody) apBody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:15px; color:#666;">Data cleared. Start Airodump to map networks...</td></tr>';
+            
+            const cliBody = document.getElementById('recon-cli-body');
+            if(cliBody) cliBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:15px; color:#666;">Data cleared. Waiting for clients...</td></tr>';
+            
+            showToast("Airodump Data Cleared");
+            log("Airodump memory cleared.", "info");
+        }
+        
         function populateReconChannels() {
             const sel = document.getElementById('recon-chan');
             if(!sel) return;
@@ -2929,68 +3569,16 @@
             });
             sel.appendChild(grp5);
         }
-        
-        function startRecon() {
-            const chanVal = parseInt(document.getElementById('recon-chan').value);
-            const hopping = (chanVal === 0);
-            const channel = hopping ? 1 : chanVal; // Fallback al ch 1 iniziale se in hopping
-            
-            log(`Starting Airodump (airodump-ng): CH=${hopping ? 'HOPPING' : channel}`, "info");
-            
-            sendCommand(CMD.START_RAW_SNIFFER, { 
-                type: 0, 
-                subtype: 0, 
-                channel: channel, 
-                hopping: hopping
-            }).then(() => {
-                isReconRunning = true;
-                showToast("Airodump Started");
-                
-                const btnStart = document.getElementById('btn-recon-start');
-                const btnStop = document.getElementById('btn-recon-stop');
-                
-                btnStart.disabled = true; btnStart.style.opacity = "0.5"; btnStart.style.cursor = "not-allowed";
-                document.getElementById('recon-chan').disabled = true;
-                
-                btnStop.disabled = false; btnStop.style.opacity = "1"; btnStop.style.cursor = "pointer";
-            }).catch(err => {
-                showToast("Error starting Airodump");
-                log("Airodump Start Error: " + err, "error");
-            });
-        }
 
         function stopRecon() {
             log("Stopping Airodump...", "warning");
-            
             sendCommand(CMD.STOP_RAW_SNIFFER).then(() => {
-                isReconRunning = false;
+                setReconUIState(false);
                 showToast("Airodump Stopped");
-                
-                const btnStart = document.getElementById('btn-recon-start');
-                const btnStop = document.getElementById('btn-recon-stop');
-                
-                btnStart.disabled = false; btnStart.style.opacity = "1"; btnStart.style.cursor = "pointer";
-                document.getElementById('recon-chan').disabled = false;
-                
-                btnStop.disabled = true; btnStop.style.opacity = "0.5"; btnStop.style.cursor = "not-allowed";
             }).catch(err => {
+                setReconUIState(false);
                 log("Airodump Stop Error: " + err, "error");
             });
-        }
-
-        function clearReconData() {
-            lastApsData = [];
-            lastClientsData = [];
-            apMap = {};
-            
-            const apBody = document.getElementById('recon-ap-body');
-            if(apBody) apBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:15px; color:#666;">Data cleared. Start Airodump to map networks...</td></tr>';
-            
-            const cliBody = document.getElementById('recon-cli-body');
-            if(cliBody) cliBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:15px; color:#666;">Data cleared. Waiting for clients...</td></tr>';
-            
-            showToast("Airodump Data Cleared");
-            log("Airodump memory cleared.", "info");
         }
         
         async function getLastWifiCredential() {
@@ -3622,6 +4210,724 @@
         }
 
         // ==========================================
+        // USB / HID (BADUSB & LIVE CONTROL)
+        // ==========================================
+        const HID_TEMPLATES = {
+            rickroll_win: `REM Classic Rickroll (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://www.youtube.com/watch?v=dQw4w9WgXcQ\nENTER\nDELAY 3500\nSTRING f`,
+            fake_update: `REM Fake Windows 10/11 Update Screen (ESC/F11/Alt+F4 to exit)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://fakeupdate.net/win10ue/\nENTER\nDELAY 2500\nF11`,
+            ghost_voice: `REM Ghost Voice TTS Prank (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING powershell -w hidden -c "(New-Object -ComObject SAPI.SpVoice).Speak('Attenzione! Il tuo computer ora e controllato dal tuo E S P 32. Non toccare nulla!')"\nENTER`,
+            fake_popup: `REM Native Windows Warning Popup\nDELAY 1000\nGUI r\nDELAY 500\nSTRING powershell -w hidden -c "(New-Object -ComObject WScript.Shell).Popup('Errore critico: livello di caffeina troppo basso! Fare pausa immediatamente.',0,'Avviso di Sistema',48)"\nENTER`,
+            party_parrot: `REM Rainbow Party Parrot in Terminal (Windows 10/11)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd /c title PARTY TIME && curl parrot.live\nENTER`,
+            matrix_cmd: `REM Movie Hacker Matrix Effect (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd /k color 0a && title MAINFRAME ACCESS && dir /s C:\\Windows\\System32\nENTER\nDELAY 500\nF11`,
+            hacker_typer: `REM Hacker Typer Fullscreen\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://hackertyper.net/\nENTER\nDELAY 2500\nF11`,
+            notepad_ghost: `REM Ghost typing on Notepad (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING notepad.exe\nENTER\nDELAY 900\nSTRING Ciao...\nENTER\nDELAY 700\nSTRING Non aver paura, sono solo la tua tastiera!\nENTER\nDELAY 700\nSTRING Ricordati di bloccare sempre il PC quando ti allontani ;)\nENTER`,
+            cmd_info: `REM Open CMD and check basic info\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd\nENTER\nDELAY 800\nSTRING whoami && ipconfig\nENTER`,
+            rickroll_mac: `REM Classic Rickroll (macOS)\nDELAY 1000\nGUI SPACE\nDELAY 500\nSTRING terminal\nENTER\nDELAY 900\nSTRING open https://www.youtube.com/watch?v=dQw4w9WgXcQ\nENTER`,
+            linux_parrot: `REM Party Parrot (Linux)\nDELAY 1000\nCTRL ALT t\nDELAY 900\nSTRING curl parrot.live\nENTER`,
+            linux_term: `REM Open Linux terminal\nDELAY 1000\nCTRL ALT t\nDELAY 900\nSTRING uname -a && id\nENTER`
+        };
+
+        async function loadHidTemplate(key) {
+            const delBtn = document.getElementById('btn-hid-del');
+            const nameInput = document.getElementById('hid-script-name');
+
+            if (key.startsWith('spiffs:')) {
+                const filename = key.slice(7);
+                if (delBtn) delBtn.style.display = 'inline-block';
+                if (nameInput) nameInput.value = filename;
+                try {
+                    const res = await sendCommand(CMD.HID_GET_SCRIPT, { name: filename });
+                    document.getElementById('badusb-script').value = res.content || '';
+                } catch (e) {
+                    log("Error loading script: " + e, "error");
+                    showToast("Failed to load script");
+                }
+            } else {
+                if (delBtn) delBtn.style.display = 'none';
+                if (HID_TEMPLATES[key]) {
+                    document.getElementById('badusb-script').value = HID_TEMPLATES[key];
+                    if (nameInput) nameInput.value = '';
+                }
+            }
+        }
+
+        function handleHidFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.size > 3500) {
+                showToast("File too large (max 3.5 KB for WS frame)");
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('badusb-script').value = e.target.result;
+                const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 20);
+                document.getElementById('hid-script-name').value = cleanName;
+                document.getElementById('hid-template').value = '';
+                document.getElementById('btn-hid-del').style.display = 'none';
+                showToast(`Loaded "${file.name}" into editor`);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        async function fetchSavedHidScripts() {
+            const group = document.getElementById('hid-saved-optgroup');
+            if (!group || !isConnected) return;
+            try {
+                const res = await sendCommand(CMD.HID_LIST_SCRIPTS);
+                const files = Array.isArray(res.files) ? res.files : [];
+                group.innerHTML = '';
+                files.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = 'spiffs:' + name;
+                    opt.innerText = name;
+                    group.appendChild(opt);
+                });
+            } catch (e) {
+                console.warn("HID list scripts error:", e);
+            }
+        }
+
+        async function saveHidScriptToEsp() {
+            let name = document.getElementById('hid-script-name').value.trim();
+            const script = document.getElementById('badusb-script').value;
+            if (!name) { showToast("Enter a filename (e.g. prank.txt)"); return; }
+            if (!script.trim()) { showToast("Script is empty!"); return; }
+            if (script.length > 3500) { showToast("Script too large (max 3.5 KB)"); return; }
+
+            name = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 20);
+            if (!name.endsWith('.txt') && !name.endsWith('.ducky')) {
+                name = name.slice(0, 16) + '.txt';
+            }
+
+            try {
+                const res = await sendCommand(CMD.HID_SAVE_SCRIPT, { name, script });
+                if (res.status === 'ok') {
+                    showToast(`Saved "${name}" to ESP32!`);
+                    await fetchSavedHidScripts();
+                    document.getElementById('hid-template').value = 'spiffs:' + name;
+                    document.getElementById('btn-hid-del').style.display = 'inline-block';
+                }
+            } catch (e) {
+                log("Save script error: " + e, "error");
+                showToast("Error saving script");
+            }
+        }
+
+        async function deleteSelectedHidScript() {
+            const sel = document.getElementById('hid-template').value;
+            if (!sel.startsWith('spiffs:')) return;
+            const name = sel.slice(7);
+            if (!confirm(`Delete "${name}" from ESP32?`)) return;
+
+            try {
+                const res = await sendCommand(CMD.HID_DELETE_SCRIPT, { name });
+                if (res.status === 'ok') {
+                    showToast(`Deleted "${name}"`);
+                    document.getElementById('badusb-script').value = '';
+                    document.getElementById('hid-script-name').value = '';
+                    document.getElementById('hid-template').value = '';
+                    document.getElementById('btn-hid-del').style.display = 'none';
+                    await fetchSavedHidScripts();
+                }
+            } catch (e) {
+                log("Delete script error: " + e, "error");
+                showToast("Error deleting script");
+            }
+        }
+
+        async function runBadUsbScript() {
+            const script = document.getElementById('badusb-script').value.trim();
+            const layout = document.getElementById('hid-layout').value;
+            if (!script) { showToast("Script is empty!"); return; }
+
+            log(`Sending BadUSB payload (${layout.toUpperCase()})...`, "warning");
+            try {
+                const res = await sendCommand(CMD.HID_RUN_SCRIPT, { layout, script });
+                if (res.status === 'ok') showToast("Payload running...");
+            } catch (e) {
+                log("BadUSB Error: " + e, "error");
+                showToast("Error running payload");
+            }
+        }
+
+        async function stopBadUsbScript() {
+            try {
+                await sendCommand(CMD.HID_STOP_SCRIPT);
+                showToast("BadUSB Stopped");
+                log("BadUSB execution stopped.", "info");
+            } catch (e) {
+                log("BadUSB Stop Error: " + e, "error");
+            }
+        }
+
+        function sendHidMouseClick(btnMask) {
+            if (!isConnected) return;
+            ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_CLICK, btn: btnMask }));
+        }
+
+        // ==========================================
+        // TOUCHPAD (MOVE + DOUBLE TAP CLICK + 2-FINGER SCROLL)
+        // ==========================================
+        function initHidTouchpad() {
+            const pad = document.getElementById('hid-touchpad');
+            if (!pad) return;
+
+            let lastX = null, lastY = null;
+            let accX = 0, accY = 0;
+            let lastSent = 0;
+
+            // Stato gesti touch
+            let lastTapTime = 0;
+            let lastTouchTime = 0;
+            let tapStartTime = 0;
+            let tapStartX = 0, tapStartY = 0;
+            let movedDuringTouch = false;
+            let maxTouchesInGesture = 0;
+            let isTwoFingerGesture = false;
+            let lastScrollY = null;
+            let scrollAcc = 0;
+
+            const flashTouchpad = () => {
+                pad.classList.add('tap-flash');
+                setTimeout(() => pad.classList.remove('tap-flash'), 140);
+            };
+
+            const flushMove = () => {
+                if (!isConnected || (accX === 0 && accY === 0)) return;
+                const sens = parseFloat(document.getElementById('hid-mouse-sens').value) || 2;
+                const dx = Math.max(-127, Math.min(127, Math.round(accX * sens)));
+                const dy = Math.max(-127, Math.min(127, Math.round(accY * sens)));
+                accX = 0; accY = 0;
+                if (dx !== 0 || dy !== 0) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: dx, y: dy, w: 0 }));
+                }
+            };
+
+            const handleMove = (clientX, clientY) => {
+                if (lastX !== null && lastY !== null) {
+                    accX += (clientX - lastX);
+                    accY += (clientY - lastY);
+                    const now = Date.now();
+                    if (now - lastSent >= 25) {
+                        lastSent = now;
+                        flushMove();
+                    }
+                }
+                lastX = clientX;
+                lastY = clientY;
+            };
+
+            const resetTouchState = () => {
+                lastX = null; lastY = null;
+                lastScrollY = null; scrollAcc = 0;
+                isTwoFingerGesture = false;
+                maxTouchesInGesture = 0;
+            };
+
+            // --- MOBILE (TOUCH) ---
+            pad.addEventListener('touchstart', e => {
+                maxTouchesInGesture = Math.max(maxTouchesInGesture, e.touches.length);
+
+                if (e.touches.length === 1 && !isTwoFingerGesture) {
+                    const t = e.touches[0];
+                    lastX = t.clientX;
+                    lastY = t.clientY;
+                    tapStartX = t.clientX;
+                    tapStartY = t.clientY;
+                    tapStartTime = Date.now();
+                    movedDuringTouch = false;
+                } else if (e.touches.length === 2) {
+                    flushMove();
+                    isTwoFingerGesture = true;
+                    movedDuringTouch = true;
+                    lastX = null;
+                    lastY = null;
+                    lastScrollY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    scrollAcc = 0;
+                }
+            }, { passive: true });
+
+            pad.addEventListener('touchmove', e => {
+                e.preventDefault();
+
+                if (e.touches.length === 2) {
+                    isTwoFingerGesture = true;
+                    const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    if (lastScrollY !== null) {
+                        scrollAcc += (midY - lastScrollY);
+                        const stepPx = 18; // abbassa per scroll più veloce, alza per più lento
+                        if (Math.abs(scrollAcc) >= stepPx) {
+                            const steps = Math.trunc(scrollAcc / stepPx);
+                            scrollAcc -= steps * stepPx;
+                            // Scroll naturale (dita su = pagina giù). Usa -steps per invertirlo
+                            const wheel = Math.max(-5, Math.min(5, steps));
+                            if (wheel !== 0 && isConnected) {
+                                ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: 0, y: 0, w: wheel }));
+                            }
+                        }
+                    }
+                    lastScrollY = midY;
+                } else if (e.touches.length === 1 && !isTwoFingerGesture) {
+                    const t = e.touches[0];
+                    if (Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) > 8) {
+                        movedDuringTouch = true;
+                    }
+                    handleMove(t.clientX, t.clientY);
+                }
+            }, { passive: false });
+
+            pad.addEventListener('touchend', e => {
+                lastTouchTime = Date.now();
+                if (e.touches.length === 0) {
+                    if (!isTwoFingerGesture) {
+                        flushMove();
+                        const now = Date.now();
+                        if (maxTouchesInGesture === 1 && !movedDuringTouch && (now - tapStartTime) < 250) {
+                            if (now - lastTapTime < 300) {
+                                sendHidMouseClick(1);
+                                flashTouchpad();
+                                lastTapTime = 0;
+                            } else {
+                                lastTapTime = now;
+                            }
+                        }
+                    }
+                    resetTouchState();
+                } else if (e.touches.length === 1) {
+                    // Evita scatti del cursore sollevando un dito prima dell'altro
+                    lastX = null;
+                    lastY = null;
+                    lastScrollY = null;
+                }
+            });
+
+            pad.addEventListener('touchcancel', resetTouchState);
+
+            // --- DESKTOP (MOUSE) ---
+            let isDown = false;
+            pad.addEventListener('mousedown', e => {
+                if (Date.now() - lastTouchTime < 500) return;
+                if (e.button !== 0) return;
+                isDown = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', e => { if (isDown) handleMove(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', () => {
+                if (isDown) {
+                    flushMove();
+                    isDown = false;
+                    lastX = null;
+                    lastY = null;
+                }
+            });
+
+            pad.addEventListener('dblclick', () => {
+                if (Date.now() - lastTouchTime < 500) return;
+                sendHidMouseClick(1);
+                flashTouchpad();
+            });
+
+            pad.addEventListener('contextmenu', e => {
+                e.preventDefault();
+                sendHidMouseClick(2);
+            });
+
+            pad.addEventListener('wheel', e => {
+                e.preventDefault();
+                if (!isConnected) return;
+                const wheel = e.deltaY < 0 ? 1 : -1;
+                ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: 0, y: 0, w: wheel }));
+            }, { passive: false });
+        }
+
+        // ==========================================
+        // VIRTUAL SMARTPHONE KEYBOARD (REAL-TIME)
+        // ==========================================
+        let vkbShift = 0; // 0 = off, 1 = shift singolo, 2 = caps lock
+        let vkbSymbols = false;
+        let vkbMods = { CTRL: false, ALT: false, GUI: false };
+
+        const VKB_LAYOUT_ALPHA = [
+            ['q','w','e','r','t','y','u','i','o','p'],
+            ['a','s','d','f','g','h','j','k','l'],
+            ['SHIFT','z','x','c','v','b','n','m','BACKSPACE'],
+            ['SYM','SPACE','ENTER']
+        ];
+
+        const VKB_LAYOUT_SYM = [
+            ['1','2','3','4','5','6','7','8','9','0'],
+            ['@','#','_','&','-','+','(',')','/','\\'],
+            ['*','"',"'",':',';','!','?','.','BACKSPACE'],
+            ['SYM','SPACE','ENTER']
+        ];
+
+        function renderVirtualKeyboard() {
+            const grid = document.getElementById('vkb-grid');
+            if (!grid) return;
+
+            const layout = vkbSymbols ? VKB_LAYOUT_SYM : VKB_LAYOUT_ALPHA;
+            grid.innerHTML = '';
+
+            layout.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'vkb-row';
+
+                row.forEach(key => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'vkb-key';
+
+                    if (key === 'SHIFT') {
+                        btn.classList.add('special');
+                        if (vkbShift > 0) btn.classList.add('active-mod');
+                        btn.innerText = vkbShift === 2 ? '⇪' : '⇧';
+                        btn.onpointerdown = (e) => {
+                            e.preventDefault();
+                            vkbShift = (vkbShift + 1) % 3;
+                            renderVirtualKeyboard();
+                        };
+                    } else if (key === 'BACKSPACE') {
+                        btn.classList.add('special');
+                        btn.innerText = '⌫';
+                        btn.onpointerdown = (e) => sendVkbSpecial('BACKSPACE', e);
+                    } else if (key === 'SYM') {
+                        btn.classList.add('special');
+                        btn.innerText = vkbSymbols ? 'ABC' : '123';
+                        btn.onpointerdown = (e) => {
+                            e.preventDefault();
+                            vkbSymbols = !vkbSymbols;
+                            renderVirtualKeyboard();
+                        };
+                    } else if (key === 'SPACE') {
+                        btn.classList.add('space');
+                        btn.innerText = 'SPACE';
+                        btn.onpointerdown = (e) => sendVkbChar(' ', e);
+                    } else if (key === 'ENTER') {
+                        btn.classList.add('special');
+                        btn.innerText = '↵';
+                        btn.onpointerdown = (e) => sendVkbSpecial('ENTER', e);
+                    } else {
+                        const displayChar = (!vkbSymbols && vkbShift > 0) ? key.toUpperCase() : key;
+                        btn.innerText = displayChar;
+                        btn.onpointerdown = (e) => sendVkbChar(displayChar, e);
+                    }
+
+                    rowDiv.appendChild(btn);
+                });
+
+                grid.appendChild(rowDiv);
+            });
+        }
+
+        function toggleVkbMod(mod, e) {
+            if (e) e.preventDefault();
+            vkbMods[mod] = !vkbMods[mod];
+            const el = document.getElementById(`vkb-mod-${mod}`);
+            if (el) el.classList.toggle('active-mod', vkbMods[mod]);
+        }
+
+        function resetVkbMods() {
+            ['CTRL', 'ALT', 'GUI'].forEach(mod => {
+                vkbMods[mod] = false;
+                const el = document.getElementById(`vkb-mod-${mod}`);
+                if (el) el.classList.remove('active-mod');
+            });
+        }
+
+        function updateVkbIndicator(label) {
+            const el = document.getElementById('vkb-last-key');
+            if (el) el.innerText = `TX: ${label}`;
+        }
+
+        function sendVkbChar(ch, e) {
+            if (e) e.preventDefault();
+            if (!isConnected) return;
+
+            const activeMods = Object.keys(vkbMods).filter(m => vkbMods[m]);
+            const layout = document.getElementById('hid-layout') ? document.getElementById('hid-layout').value : 'it';
+
+            if (activeMods.length > 0) {
+                // Es: CTRL+C, GUI+R
+                const combo = [...activeMods, ch.toUpperCase()].join('+');
+                ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+                updateVkbIndicator(combo);
+                resetVkbMods();
+            } else {
+                // Invio carattere singolo in tempo reale
+                ws.send(JSON.stringify({ cmd: CMD.HID_KEY_TEXT, text: ch, layout }));
+                updateVkbIndicator(ch === ' ' ? 'SPACE' : ch);
+            }
+
+            // Se Shift era singolo (1), torna minuscolo dopo il carattere
+            if (vkbShift === 1) {
+                vkbShift = 0;
+                renderVirtualKeyboard();
+            }
+        }
+
+        function sendVkbSpecial(keyName, e) {
+            if (e) e.preventDefault();
+            if (!isConnected) return;
+
+            const activeMods = Object.keys(vkbMods).filter(m => vkbMods[m]);
+            const combo = activeMods.length > 0 ? [...activeMods, keyName].join('+') : keyName;
+
+            ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+            updateVkbIndicator(combo);
+            if (activeMods.length > 0) resetVkbMods();
+        }
+
+        // ==========================================
+        // FULLSCREEN KEYBOARD TOGGLE
+        // ==========================================
+        let isVkbFullscreen = false;
+
+        function setVkbFullscreenUI(active) {
+            const card = document.getElementById('vkb-card');
+            const btn = document.getElementById('btn-vkb-fs');
+            if (!card || !btn) return;
+            isVkbFullscreen = active;
+            card.classList.toggle('vkb-fullscreen', active);
+            btn.classList.toggle('active', active);
+            btn.innerText = active ? '✕ CHIUDI' : '⛶ FULLSCREEN';
+        }
+
+        function toggleVkbFullscreen() {
+            if (!isVkbFullscreen) {
+                setVkbFullscreenUI(true);
+                // Su Android Chrome nasconde anche la barra degli indirizzi (fallback CSS puro su iOS)
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } else {
+                setVkbFullscreenUI(false);
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isVkbFullscreen) {
+                setVkbFullscreenUI(false);
+            }
+        });
+
+        // ==========================================
+        // PC PHYSICAL KEYBOARD CAPTURE
+        // ==========================================
+        let pcKbCapture = false;
+
+        const PC_SPECIAL_KEYS = {
+            'Enter': 'ENTER',
+            'Backspace': 'BACKSPACE',
+            'Tab': 'TAB',
+            'Escape': 'ESC',
+            'Delete': 'DELETE',
+            'Insert': 'INSERT',
+            'Home': 'HOME',
+            'End': 'END',
+            'PageUp': 'PAGEUP',
+            'PageDown': 'PAGEDOWN',
+            'ArrowUp': 'UP',
+            'ArrowDown': 'DOWN',
+            'ArrowLeft': 'LEFT',
+            'ArrowRight': 'RIGHT',
+            'F1': 'F1', 'F2': 'F2', 'F3': 'F3', 'F4': 'F4',
+            'F5': 'F5', 'F6': 'F6', 'F7': 'F7', 'F8': 'F8',
+            'F9': 'F9', 'F10': 'F10', 'F11': 'F11', 'F12': 'F12'
+        };
+
+        function togglePcKeyboardCapture() {
+            pcKbCapture = !pcKbCapture;
+            const btn = document.getElementById('btn-pc-kb-toggle');
+            if (btn) {
+                btn.classList.toggle('active', pcKbCapture);
+                btn.innerText = pcKbCapture ? 'PC KB: ON' : 'PC KB: OFF';
+                btn.blur();
+            }
+            showToast(pcKbCapture ? 'Physical keyboard forwarding ACTIVE' : 'Physical keyboard forwarding OFF');
+        }
+
+        function initPcKeyboardListener() {
+            window.addEventListener('keydown', (e) => {
+                if (!pcKbCapture || !isConnected) return;
+
+                // Attivo solo quando la vista Live HID è aperta
+                const liveView = document.getElementById('view-live-hid');
+                if (!liveView || !liveView.classList.contains('active')) return;
+
+                // Non interferire se il focus è su un input/textarea/select
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                // Ignora la pressione singola dei soli modificatori
+                if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return;
+
+                e.preventDefault();
+
+                const layout = document.getElementById('hid-layout') ? document.getElementById('hid-layout').value : 'it';
+                const mods = [];
+                if (e.ctrlKey) mods.push('CTRL');
+                if (e.altKey) mods.push('ALT');
+                if (e.metaKey) mods.push('GUI');
+
+                const specialKey = PC_SPECIAL_KEYS[e.key];
+
+                if (mods.length > 0) {
+                    if (e.shiftKey) mods.push('SHIFT');
+                    const targetKey = specialKey || (e.key === ' ' ? 'SPACE' : e.key.toUpperCase());
+                    const combo = [...mods, targetKey].join('+');
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+                    updateVkbIndicator(combo);
+                } else if (specialKey) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo: specialKey }));
+                    updateVkbIndicator(specialKey);
+                } else if (e.key.length === 1) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_TEXT, text: e.key, layout }));
+                    updateVkbIndicator(e.key === ' ' ? 'SPACE' : e.key);
+                }
+            });
+        }
+
+        // ==========================================
+        // WHITELIST
+        // ==========================================
+        let fixedWhitelistData = [];
+        let tempWhitelistData = [];
+        const WL_TYPE_NAMES = { 0: 'MAC', 1: 'SSID', 2: 'HOST' };
+
+
+        function updateWhitelistPlaceholder(prefix = null) {
+            const typeEl = prefix ? document.getElementById(`${prefix}-wl-type`) : document.getElementById('wl-type');
+            const valInput = prefix ? document.getElementById(`${prefix}-wl-value`) : document.getElementById('wl-value');
+            if (!typeEl || !valInput) return;
+
+            const type = parseInt(typeEl.value);
+            if (type === 0) valInput.placeholder = "AA:BB:CC:DD:EE:FF";
+            else if (type === 1) valInput.placeholder = "Network SSID (exact match)";
+            else valInput.placeholder = "Device Hostname (e.g. iPhone-Marco)";
+        }
+
+        async function fetchWhitelist() {
+            try {
+                const res = await sendCommand(CMD.GET_WHITELIST);
+                fixedWhitelistData = Array.isArray(res.fixed) ? res.fixed : [];
+                tempWhitelistData = Array.isArray(res.temp) ? res.temp : [];
+                renderUnifiedWhitelistTable();
+                renderDeauthWhitelistChips();
+            } catch (e) {
+                console.warn("Error fetching whitelist:", e);
+            }
+        }
+
+        async function addWhitelistFromTab() {
+            const scope = document.getElementById('wl-scope').value;
+            const type = parseInt(document.getElementById('wl-type').value);
+            let value = document.getElementById('wl-value').value.trim();
+            const label = document.getElementById('wl-label').value.trim() || 'Device';
+
+            if (!value) { showToast("Insert a value!"); return; }
+            if (type === 0) {
+                value = value.toUpperCase();
+                if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(value)) {
+                    showToast("Invalid MAC format (AA:BB:CC:DD:EE:FF)");
+                    return;
+                }
+            }
+
+            try {
+                const res = await sendCommand(CMD.ADD_WHITELIST, { scope, type, value, label });
+                if (res.status === 'ok') {
+                    document.getElementById('wl-value').value = '';
+                    document.getElementById('wl-label').value = '';
+                    showToast(res.message || "Added!");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error adding entry");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function removeWhitelistItem(scope, type, value) {
+            try {
+                const res = await sendCommand(CMD.REMOVE_WHITELIST, { scope, type, value });
+                if (res.status === 'ok') {
+                    showToast("Entry removed");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error removing entry");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        async function clearWhitelistScope(scope) {
+            try {
+                const res = await sendCommand(CMD.CLEAR_WHITELIST, { scope });
+                if (res.status === 'ok') {
+                    showToast(res.message || "Whitelist cleared");
+                    await fetchWhitelist();
+                } else {
+                    showToast(res.message || "Error clearing whitelist");
+                }
+            } catch (e) {
+                showToast("Error: " + e);
+            }
+        }
+
+        function renderUnifiedWhitelistTable() {
+            const tbody = document.getElementById('unified-wl-body');
+            const fixedCnt = document.getElementById('wl-fixed-count');
+            const tempCnt = document.getElementById('wl-temp-count');
+
+            if (fixedCnt) fixedCnt.innerText = `${fixedWhitelistData.length}/10`;
+            if (tempCnt) tempCnt.innerText = `${tempWhitelistData.length}/10`;
+            if (!tbody) return;
+
+            const combined = [
+                ...fixedWhitelistData.map(item => ({ ...item, scope: 'fixed' })),
+                ...tempWhitelistData.map(item => ({ ...item, scope: 'temp' }))
+            ];
+
+            if (combined.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:15px; color:#666;">No whitelist entries configured.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = combined.map(item => {
+                const isTemp = item.scope === 'temp';
+                const scopeBadge = isTemp
+                    ? `<span style="background:rgba(255, 171, 64, 0.15); color:#ffab40; border:1px solid #ffab40; padding:2px 7px; border-radius:3px; font-size:0.7rem; font-weight:bold;">TEMP</span>`
+                    : `<span style="background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent); padding:2px 7px; border-radius:3px; font-size:0.7rem; font-weight:bold;">FIXED</span>`;
+
+                const typeLabel = WL_TYPE_NAMES[item.type] || 'MAC';
+                const typeColor = item.type === 0 ? '#ccc' : (item.type === 1 ? '#00bcd4' : '#e040fb');
+                const safeVal = item.value.replace(/'/g, "\\'");
+
+                return `
+                    <tr style="${isTemp ? 'background: rgba(255, 171, 64, 0.03);' : ''}">
+                        <td>${scopeBadge}</td>
+                        <td><span style="border:1px solid ${typeColor}; color:${typeColor}; padding:2px 6px; border-radius:3px; font-size:0.7rem; font-weight:bold;">${typeLabel}</span></td>
+                        <td style="color:#fff; font-weight:bold;">${escapeHtml(item.value)}</td>
+                        <td style="color:#aaa;">${escapeHtml(item.label)}</td>
+                        <td style="text-align:center;">
+                            <button class="danger" style="padding:4px 10px; font-size:0.7rem; margin:0;" onclick="removeWhitelistItem('${item.scope}', ${item.type}, '${safeVal}')">DELETE</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
         // INIT
         // ==========================================
         document.addEventListener('DOMContentLoaded', () => {
@@ -3630,6 +4936,9 @@
             populateChannels();
             populateReconChannels();
             populateDeauthChannels();
+            renderVirtualKeyboard();
+            initHidTouchpad();
+            initPcKeyboardListener();
             log("System UI Initialized.");
             // Ritardo di 800ms per permettere all'ESP32 di chiudere il socket HTTP
             // prima di dover gestire l'handshake del WebSocket.

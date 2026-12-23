@@ -149,3 +149,12 @@ bool libwifi_extract_csa_from_action_frame(const struct libwifi_frame *f, csa_ev
     }
     return false;
 }
+
+
+const char *bss_phy_mode(const struct libwifi_bss *b) {
+    if (b->he_capabilities_present)  return "ax";
+    if (b->vht_capabilities_present) return "ac";
+    if (b->ht_capabilities_present)  return "n";
+    if (b->erp_present)              return "g";
+    return "a/b";
+}

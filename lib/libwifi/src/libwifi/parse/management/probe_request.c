@@ -57,14 +57,21 @@ int libwifi_parse_probe_req(struct libwifi_sta *sta, struct libwifi_frame *frame
     sta->tags.length = (frame->len - frame->header_len);
     const unsigned char *tagged_params = frame->body;
     sta->tags.parameters = malloc(sta->tags.length);
+    if (sta->tags.parameters == NULL) {
+        return -ENOMEM;
+    }
     memcpy(sta->tags.parameters, tagged_params, sta->tags.length);
 
     struct libwifi_tag_iterator it;
     if (libwifi_tag_iterator_init(&it, sta->tags.parameters, sta->tags.length) != 0) {
+        free(sta->tags.parameters);
+        sta->tags.parameters = NULL;
         return -EINVAL;
     }
 
     if (libwifi_sta_tag_parser(sta, &it) != 0) {
+        free(sta->tags.parameters);
+        sta->tags.parameters = NULL;
         return -EINVAL;
     }
 
