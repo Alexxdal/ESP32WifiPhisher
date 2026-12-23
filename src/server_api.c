@@ -24,6 +24,7 @@
 #include "bleMng.h"
 #include "ble_spam.h"
 #include "whitelist.h"
+#include "hid.h"
 #include <libwifi.h>
 
 
@@ -2101,6 +2102,116 @@ static esp_err_t api_clear_whitelist(ws_frame_req_t *req)
 }
 
 
+static esp_err_t api_hid_run_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_script = cJSON_GetObjectItemCaseSensitive(json, "script");
+    cJSON *j_layout = cJSON_GetObjectItemCaseSensitive(json, "layout");
+
+    if (!cJSON_IsString(j_script) || j_script->valuestring[0] == '\0') {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Empty script");
+        return ESP_FAIL;
+    }
+
+    hid_layout_t layout = (cJSON_IsString(j_layout) && strcmp(j_layout->valuestring, "us") == 0) ? HID_LAYOUT_US : HID_LAYOUT_IT;
+    esp_err_t err = hid_run_ducky_script(j_script->valuestring, layout);
+    cJSON_Delete(json);
+
+    if (err == ESP_ERR_INVALID_STATE) {
+        api_send_status_frame(req, "error", "USB not mounted or script already running");
+        return err;
+    } else if (err != ESP_OK) {
+        api_send_status_frame(req, "error", "Failed to start payload");
+        return err;
+    }
+
+    api_send_status_frame(req, "ok", "Payload started");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_stop_script(ws_frame_req_t *req)
+{
+    hid_stop_ducky_script();
+    api_send_status_frame(req, "ok", "Payload stopped");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_key_text(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_text = cJSON_GetObjectItemCaseSensitive(json, "text");
+    cJSON *j_layout = cJSON_GetObjectItemCaseSensitive(json, "layout");
+
+    if (cJSON_IsString(j_text)) {
+        hid_layout_t layout = (cJSON_IsString(j_layout) && strcmp(j_layout->valuestring, "us") == 0) ? HID_LAYOUT_US : HID_LAYOUT_IT;
+        hid_send_text(j_text->valuestring, layout);
+    }
+    cJSON_Delete(json);
+
+    if (req->req_id) api_send_status_frame(req, "ok", "OK");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_key_combo(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_combo = cJSON_GetObjectItemCaseSensitive(json, "combo");
+    if (cJSON_IsString(j_combo)) {
+        hid_send_combo(j_combo->valuestring);
+    }
+    cJSON_Delete(json);
+
+    api_send_status_frame(req, "ok", "OK");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_mouse_move(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_x = cJSON_GetObjectItemCaseSensitive(json, "x");
+    cJSON *j_y = cJSON_GetObjectItemCaseSensitive(json, "y");
+    cJSON *j_w = cJSON_GetObjectItemCaseSensitive(json, "w");
+
+    int8_t dx = cJSON_IsNumber(j_x) ? (int8_t)cJSON_GetNumberValue(j_x) : 0;
+    int8_t dy = cJSON_IsNumber(j_y) ? (int8_t)cJSON_GetNumberValue(j_y) : 0;
+    int8_t dw = cJSON_IsNumber(j_w) ? (int8_t)cJSON_GetNumberValue(j_w) : 0;
+
+    cJSON_Delete(json);
+    hid_mouse_move(dx, dy, dw);
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_mouse_click(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) return ESP_FAIL;
+
+    cJSON *j_btn = cJSON_GetObjectItemCaseSensitive(json, "btn");
+    if (cJSON_IsNumber(j_btn)) {
+        hid_mouse_click((uint8_t)cJSON_GetNumberValue(j_btn));
+    }
+    cJSON_Delete(json);
+    return ESP_OK;
+}
+
+
 static const api_cmd_t api_cmd_list[] = {
     { API_GET_STATUS, api_get_status },
     { API_SET_AP_SETTINGS, api_admin_set_ap_settings },
@@ -2138,7 +2249,13 @@ static const api_cmd_t api_cmd_list[] = {
     { API_GET_WHITELIST, api_get_whitelist },
     { API_ADD_WHITELIST, api_add_whitelist },
     { API_REMOVE_WHITELIST, api_remove_whitelist },
-    { API_CLEAR_WHITELIST, api_clear_whitelist }
+    { API_CLEAR_WHITELIST, api_clear_whitelist },
+    { API_HID_RUN_SCRIPT,  api_hid_run_script },
+    { API_HID_STOP_SCRIPT, api_hid_stop_script },
+    { API_HID_KEY_TEXT,    api_hid_key_text },
+    { API_HID_KEY_COMBO,   api_hid_key_combo },
+    { API_HID_MOUSE_MOVE,  api_hid_mouse_move },
+    { API_HID_MOUSE_CLICK, api_hid_mouse_click }
 };
 
 

@@ -534,6 +534,168 @@
             padding-bottom: 200px; /* Lascia spazio al terminale in basso */
         }
 
+        /* --- USB / HID --- */
+        .hid-touchpad {
+            width: 100%;
+            height: 240px;
+            background: #121212;
+            border: 1px dashed #444;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #555;
+            font-size: 0.85rem;
+            user-select: none;
+            touch-action: none;
+            cursor: crosshair;
+            transition: border-color 0.2s;
+        }
+
+        .hid-touchpad:active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .hid-mouse-btns {
+            display: grid;
+            grid-template-columns: 1fr 0.6fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* --- VIRTUAL SMARTPHONE KEYBOARD --- */
+        .vkb-container {
+            background: #121212;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 8px 6px;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .vkb-row {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 6px;
+            justify-content: center;
+        }
+        .vkb-row:last-child {
+            margin-bottom: 0;
+        }
+        .vkb-key {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            background: #242424;
+            color: #fff;
+            border: 1px solid #383838;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+            text-transform: none;
+            letter-spacing: 0;
+            transition: background 0.08s, transform 0.08s;
+        }
+        .vkb-key:active {
+            background: var(--accent);
+            color: #000;
+            transform: scale(0.94);
+        }
+        .vkb-key.special {
+            background: #1a1a1a;
+            color: #bbb;
+            font-size: 0.78rem;
+            flex: 1.4;
+        }
+        .vkb-key.space {
+            flex: 4.5;
+            font-size: 0.75rem;
+            color: #888;
+        }
+        .vkb-key.mod-bar {
+            height: 34px;
+            font-size: 0.72rem;
+            background: #181818;
+            color: #aaa;
+        }
+        .vkb-key.active-mod {
+            background: var(--accent-dim);
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .vkb-wrapper {
+            max-width: 680px;
+            margin: 0 auto;
+        }
+        .vkb-pc-toggle {
+            padding: 5px 10px;
+            font-size: 0.7rem;
+            margin: 0;
+            background: #222;
+            color: #aaa;
+            border: 1px solid #444;
+        }
+        .vkb-pc-toggle.active {
+            background: var(--accent-dim);
+            color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 8px rgba(0, 230, 118, 0.25);
+        }
+
+        /* Feedback doppio tap touchpad */
+        .hid-touchpad.tap-flash {
+            border-color: var(--accent);
+            background: rgba(0, 230, 118, 0.08);
+            color: var(--accent);
+        }
+
+        /* Tastiera virtuale a tutto schermo */
+        .card.vkb-fullscreen {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            margin: 0;
+            border-radius: 0;
+            border: none;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .card.vkb-fullscreen .vkb-wrapper {
+            max-width: none;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .card.vkb-fullscreen #vkb-grid {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .card.vkb-fullscreen #vkb-grid .vkb-row {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        .card.vkb-fullscreen #vkb-grid .vkb-key {
+            height: 100%;
+            font-size: 1.15rem;
+        }
+        .card.vkb-fullscreen .vkb-key.mod-bar {
+            height: 40px;
+            font-size: 0.8rem;
+        }
+
         /* Responsive */
         @media (max-width: 768px) {
             .sidebar {
@@ -630,6 +792,16 @@
             <div class="menu-item" onclick="showView('view-ble-spam', this)">
                 <svg viewBox="0 0 24 24"><path d="M11 2v4.26L6.53 1.74 5.11 3.15l15.73 15.74 1.41-1.42-4.14-4.14L22 9h-4.27L22 4.74l-1.41-1.41L13 11.2V2h-2zm-1 12.26l-4.15 4.15L2.29 14.86 1 16.14l4.5 4.5 1.41-1.41 4.14-4.14-5.6-5.61-1.41 1.41L10 14.26zm3 .44v5.3l-2.07-2.07L13 14.7z"/></svg> 
                 <span data-i18n="ble_spam">BLE Spam Attack</span>
+            </div>
+
+            <div class="menu-category" data-i18n="usb_hid_cat">USB / HID</div>
+            <div class="menu-item" onclick="showView('view-badusb', this)">
+                <svg viewBox="0 0 24 24"><path d="M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07c.7-.37 1.2-1.08 1.2-1.93 0-1.21-.99-2.2-2.2-2.2-1.21 0-2.2.99-2.2 2.2 0 .85.5 1.56 1.2 1.93V13c0 1.11.89 2 2 2h3v3.05c-.71.37-1.2 1.08-1.2 1.95 0 1.22.99 2.2 2.2 2.2 1.21 0 2.2-.98 2.2-2.2 0-.87-.49-1.58-1.2-1.95V15h3c1.11 0 2-.89 2-2v-2h1V7h-4z"/></svg>
+                <span data-i18n="badusb_payloads">BadUSB Payloads</span>
+            </div>
+            <div class="menu-item" onclick="showView('view-live-hid', this)">
+                <svg viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+                <span data-i18n="live_hid_control">Live HID Control</span>
             </div>
 
             <div class="menu-category" data-i18n="net_cat">Network Analysis</div>
@@ -1291,6 +1463,109 @@
             </div>
         </div>
 
+        <!-- BADUSB PAYLOADS -->
+        <div id="view-badusb" class="view-container">
+            <h2 data-i18n="badusb_title">BadUSB Payloads (DuckyScript)</h2>
+            <div class="card">
+                <p style="font-size:0.85rem; color:#aaa; margin-top:0;">
+                    Execute DuckyScript keystroke injection payloads via USB-OTG (TinyUSB).
+                </p>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px; margin-bottom:15px;">
+                    <div>
+                        <label style="margin-top:0;">KEYBOARD LAYOUT</label>
+                        <select id="hid-layout">
+                            <option value="it" selected>Italian (IT)</option>
+                            <option value="us">English (US)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="margin-top:0;">LOAD TEMPLATE</label>
+                        <select id="hid-template" onchange="loadHidTemplate(this.value)">
+                            <option value="">-- Custom Script --</option>
+                            <option value="notepad">Windows: Notepad Test</option>
+                            <option value="cmd_info">Windows: CMD System Info</option>
+                            <option value="linux_term">Linux: Open Terminal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label>DUCKYSCRIPT EDITOR</label>
+                <textarea id="badusb-script" rows="12" placeholder="REM DuckyScript payload&#10;DELAY 1000&#10;GUI r&#10;DELAY 400&#10;STRING notepad.exe&#10;ENTER"></textarea>
+
+                <div class="btn-group">
+                    <button class="danger" onclick="runBadUsbScript()" id="btn-hid-run">
+                        <svg style="width:16px; height:16px; vertical-align:middle; margin-right:5px;" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                        RUN PAYLOAD
+                    </button>
+                    <button class="secondary" onclick="stopBadUsbScript()" id="btn-hid-stop">STOP</button>
+                    <button class="secondary" onclick="document.getElementById('badusb-script').value=''">CLEAR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE HID CONTROL -->
+        <div id="view-live-hid" class="view-container">
+            <h2 data-i18n="live_hid_title">Live HID Control</h2>
+
+            <!-- TASTIERA LIVE (SMARTPHONE + PC) -->
+            <div class="card" id="vkb-card" style="padding: 15px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:12px;">
+                    <label style="color:var(--accent); margin:0;">LIVE KEYBOARD</label>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span id="vkb-last-key" style="font-family:monospace; font-size:0.75rem; color:#666;">READY</span>
+                        <button type="button" id="btn-pc-kb-toggle" class="vkb-pc-toggle" onclick="togglePcKeyboardCapture()">
+                            PC KB: OFF
+                        </button>
+                        <button type="button" id="btn-vkb-fs" class="vkb-pc-toggle" onclick="toggleVkbFullscreen()">
+                            ⛶ FULLSCREEN
+                        </button>
+                    </div>
+                </div>
+
+                <div class="vkb-wrapper">
+                    <!-- Barra Modificatori & Tasti PC -->
+                    <div class="vkb-container" style="margin-bottom:8px; padding:6px;">
+                        <div class="vkb-row">
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-CTRL" onpointerdown="toggleVkbMod('CTRL', event)">CTRL</button>
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-ALT" onpointerdown="toggleVkbMod('ALT', event)">ALT</button>
+                            <button type="button" class="vkb-key mod-bar" id="vkb-mod-GUI" onpointerdown="toggleVkbMod('GUI', event)">WIN</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('ESC', event)">ESC</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('TAB', event)">TAB</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('LEFT', event)">◄</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('DOWN', event)">▼</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('UP', event)">▲</button>
+                            <button type="button" class="vkb-key mod-bar" onpointerdown="sendVkbSpecial('RIGHT', event)">►</button>
+                        </div>
+                    </div>
+
+                    <!-- Tastiera QWERTY / 123 -->
+                    <div id="vkb-grid" class="vkb-container"></div>
+                </div>
+            </div>
+
+            <!-- MOUSE / TOUCHPAD LIVE -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:15px;">
+                    <label style="color:var(--accent); margin:0;">REMOTE TOUCHPAD</label>
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem; color:#aaa;">
+                        <span>SENS:</span>
+                        <input type="range" id="hid-mouse-sens" min="1" max="5" step="0.5" value="2" style="width:90px; padding:0;">
+                    </div>
+                </div>
+
+                <div id="hid-touchpad" class="hid-touchpad" style="text-align:center; padding:10px;">
+                    1 FINGER: MOVE · DOUBLE TAP: CLICK · 2 FINGERS: SCROLL
+                </div>
+
+                <div class="hid-mouse-btns">
+                    <button class="secondary" onclick="sendHidMouseClick(1)">LEFT CLICK</button>
+                    <button class="secondary" onclick="sendHidMouseClick(4)">MID</button>
+                    <button class="secondary" onclick="sendHidMouseClick(2)">RIGHT CLICK</button>
+                </div>
+            </div>
+        </div>
+
         <!-- STA CONNECTION -->
         <div id="view-sta" class="view-container">
             <h2 data-i18n="sta_connection_title">Target Connection (STA)</h2>
@@ -1629,6 +1904,12 @@
             ADD_WHITELIST: 34,
             REMOVE_WHITELIST: 35,
             CLEAR_WHITELIST: 36,
+            HID_RUN_SCRIPT: 37,
+            HID_STOP_SCRIPT: 38,
+            HID_KEY_TEXT: 39,
+            HID_KEY_COMBO: 40,
+            HID_MOUSE_MOVE: 41,
+            HID_MOUSE_CLICK: 42,
         };
 
         // Stato globale
@@ -3894,6 +4175,478 @@
         }
 
         // ==========================================
+        // USB / HID (BADUSB & LIVE CONTROL)
+        // ==========================================
+        const HID_TEMPLATES = {
+            notepad: `REM Open Notepad and type test\nDELAY 1000\nGUI r\nDELAY 400\nSTRING notepad.exe\nENTER\nDELAY 800\nSTRING Hello from ESP32 BadUSB!\nENTER`,
+            cmd_info: `REM Open CMD and check basic info\nDELAY 1000\nGUI r\nDELAY 400\nSTRING cmd\nENTER\nDELAY 800\nSTRING whoami && ipconfig\nENTER`,
+            linux_term: `REM Open Linux terminal\nDELAY 1000\nCTRL ALT t\nDELAY 800\nSTRING uname -a\nENTER`
+        };
+
+        function loadHidTemplate(key) {
+            if (HID_TEMPLATES[key]) {
+                document.getElementById('badusb-script').value = HID_TEMPLATES[key];
+            }
+        }
+
+        async function runBadUsbScript() {
+            const script = document.getElementById('badusb-script').value.trim();
+            const layout = document.getElementById('hid-layout').value;
+            if (!script) { showToast("Script is empty!"); return; }
+
+            log(`Sending BadUSB payload (${layout.toUpperCase()})...`, "warning");
+            try {
+                const res = await sendCommand(CMD.HID_RUN_SCRIPT, { layout, script });
+                if (res.status === 'ok') showToast("Payload running...");
+            } catch (e) {
+                log("BadUSB Error: " + e, "error");
+                showToast("Error running payload");
+            }
+        }
+
+        async function stopBadUsbScript() {
+            try {
+                await sendCommand(CMD.HID_STOP_SCRIPT);
+                showToast("BadUSB Stopped");
+                log("BadUSB execution stopped.", "info");
+            } catch (e) {
+                log("BadUSB Stop Error: " + e, "error");
+            }
+        }
+
+        function sendHidMouseClick(btnMask) {
+            if (!isConnected) return;
+            ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_CLICK, btn: btnMask }));
+        }
+
+        // ==========================================
+        // TOUCHPAD (MOVE + DOUBLE TAP CLICK + 2-FINGER SCROLL)
+        // ==========================================
+        function initHidTouchpad() {
+            const pad = document.getElementById('hid-touchpad');
+            if (!pad) return;
+
+            let lastX = null, lastY = null;
+            let accX = 0, accY = 0;
+            let lastSent = 0;
+
+            // Stato gesti touch
+            let lastTapTime = 0;
+            let lastTouchTime = 0;
+            let tapStartTime = 0;
+            let tapStartX = 0, tapStartY = 0;
+            let movedDuringTouch = false;
+            let maxTouchesInGesture = 0;
+            let isTwoFingerGesture = false;
+            let lastScrollY = null;
+            let scrollAcc = 0;
+
+            const flashTouchpad = () => {
+                pad.classList.add('tap-flash');
+                setTimeout(() => pad.classList.remove('tap-flash'), 140);
+            };
+
+            const flushMove = () => {
+                if (!isConnected || (accX === 0 && accY === 0)) return;
+                const sens = parseFloat(document.getElementById('hid-mouse-sens').value) || 2;
+                const dx = Math.max(-127, Math.min(127, Math.round(accX * sens)));
+                const dy = Math.max(-127, Math.min(127, Math.round(accY * sens)));
+                accX = 0; accY = 0;
+                if (dx !== 0 || dy !== 0) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: dx, y: dy, w: 0 }));
+                }
+            };
+
+            const handleMove = (clientX, clientY) => {
+                if (lastX !== null && lastY !== null) {
+                    accX += (clientX - lastX);
+                    accY += (clientY - lastY);
+                    const now = Date.now();
+                    if (now - lastSent >= 25) {
+                        lastSent = now;
+                        flushMove();
+                    }
+                }
+                lastX = clientX;
+                lastY = clientY;
+            };
+
+            const resetTouchState = () => {
+                lastX = null; lastY = null;
+                lastScrollY = null; scrollAcc = 0;
+                isTwoFingerGesture = false;
+                maxTouchesInGesture = 0;
+            };
+
+            // --- MOBILE (TOUCH) ---
+            pad.addEventListener('touchstart', e => {
+                maxTouchesInGesture = Math.max(maxTouchesInGesture, e.touches.length);
+
+                if (e.touches.length === 1 && !isTwoFingerGesture) {
+                    const t = e.touches[0];
+                    lastX = t.clientX;
+                    lastY = t.clientY;
+                    tapStartX = t.clientX;
+                    tapStartY = t.clientY;
+                    tapStartTime = Date.now();
+                    movedDuringTouch = false;
+                } else if (e.touches.length === 2) {
+                    flushMove();
+                    isTwoFingerGesture = true;
+                    movedDuringTouch = true;
+                    lastX = null;
+                    lastY = null;
+                    lastScrollY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    scrollAcc = 0;
+                }
+            }, { passive: true });
+
+            pad.addEventListener('touchmove', e => {
+                e.preventDefault();
+
+                if (e.touches.length === 2) {
+                    isTwoFingerGesture = true;
+                    const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    if (lastScrollY !== null) {
+                        scrollAcc += (midY - lastScrollY);
+                        const stepPx = 18; // abbassa per scroll più veloce, alza per più lento
+                        if (Math.abs(scrollAcc) >= stepPx) {
+                            const steps = Math.trunc(scrollAcc / stepPx);
+                            scrollAcc -= steps * stepPx;
+                            // Scroll naturale (dita su = pagina giù). Usa -steps per invertirlo
+                            const wheel = Math.max(-5, Math.min(5, steps));
+                            if (wheel !== 0 && isConnected) {
+                                ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: 0, y: 0, w: wheel }));
+                            }
+                        }
+                    }
+                    lastScrollY = midY;
+                } else if (e.touches.length === 1 && !isTwoFingerGesture) {
+                    const t = e.touches[0];
+                    if (Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) > 8) {
+                        movedDuringTouch = true;
+                    }
+                    handleMove(t.clientX, t.clientY);
+                }
+            }, { passive: false });
+
+            pad.addEventListener('touchend', e => {
+                lastTouchTime = Date.now();
+                if (e.touches.length === 0) {
+                    if (!isTwoFingerGesture) {
+                        flushMove();
+                        const now = Date.now();
+                        if (maxTouchesInGesture === 1 && !movedDuringTouch && (now - tapStartTime) < 250) {
+                            if (now - lastTapTime < 300) {
+                                sendHidMouseClick(1);
+                                flashTouchpad();
+                                lastTapTime = 0;
+                            } else {
+                                lastTapTime = now;
+                            }
+                        }
+                    }
+                    resetTouchState();
+                } else if (e.touches.length === 1) {
+                    // Evita scatti del cursore sollevando un dito prima dell'altro
+                    lastX = null;
+                    lastY = null;
+                    lastScrollY = null;
+                }
+            });
+
+            pad.addEventListener('touchcancel', resetTouchState);
+
+            // --- DESKTOP (MOUSE) ---
+            let isDown = false;
+            pad.addEventListener('mousedown', e => {
+                if (Date.now() - lastTouchTime < 500) return;
+                if (e.button !== 0) return;
+                isDown = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', e => { if (isDown) handleMove(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', () => {
+                if (isDown) {
+                    flushMove();
+                    isDown = false;
+                    lastX = null;
+                    lastY = null;
+                }
+            });
+
+            pad.addEventListener('dblclick', () => {
+                if (Date.now() - lastTouchTime < 500) return;
+                sendHidMouseClick(1);
+                flashTouchpad();
+            });
+
+            pad.addEventListener('contextmenu', e => {
+                e.preventDefault();
+                sendHidMouseClick(2);
+            });
+
+            pad.addEventListener('wheel', e => {
+                e.preventDefault();
+                if (!isConnected) return;
+                const wheel = e.deltaY < 0 ? 1 : -1;
+                ws.send(JSON.stringify({ cmd: CMD.HID_MOUSE_MOVE, x: 0, y: 0, w: wheel }));
+            }, { passive: false });
+        }
+
+        // ==========================================
+        // VIRTUAL SMARTPHONE KEYBOARD (REAL-TIME)
+        // ==========================================
+        let vkbShift = 0; // 0 = off, 1 = shift singolo, 2 = caps lock
+        let vkbSymbols = false;
+        let vkbMods = { CTRL: false, ALT: false, GUI: false };
+
+        const VKB_LAYOUT_ALPHA = [
+            ['q','w','e','r','t','y','u','i','o','p'],
+            ['a','s','d','f','g','h','j','k','l'],
+            ['SHIFT','z','x','c','v','b','n','m','BACKSPACE'],
+            ['SYM','SPACE','ENTER']
+        ];
+
+        const VKB_LAYOUT_SYM = [
+            ['1','2','3','4','5','6','7','8','9','0'],
+            ['@','#','_','&','-','+','(',')','/','\\'],
+            ['*','"',"'",':',';','!','?','.','BACKSPACE'],
+            ['SYM','SPACE','ENTER']
+        ];
+
+        function renderVirtualKeyboard() {
+            const grid = document.getElementById('vkb-grid');
+            if (!grid) return;
+
+            const layout = vkbSymbols ? VKB_LAYOUT_SYM : VKB_LAYOUT_ALPHA;
+            grid.innerHTML = '';
+
+            layout.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'vkb-row';
+
+                row.forEach(key => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'vkb-key';
+
+                    if (key === 'SHIFT') {
+                        btn.classList.add('special');
+                        if (vkbShift > 0) btn.classList.add('active-mod');
+                        btn.innerText = vkbShift === 2 ? '⇪' : '⇧';
+                        btn.onpointerdown = (e) => {
+                            e.preventDefault();
+                            vkbShift = (vkbShift + 1) % 3;
+                            renderVirtualKeyboard();
+                        };
+                    } else if (key === 'BACKSPACE') {
+                        btn.classList.add('special');
+                        btn.innerText = '⌫';
+                        btn.onpointerdown = (e) => sendVkbSpecial('BACKSPACE', e);
+                    } else if (key === 'SYM') {
+                        btn.classList.add('special');
+                        btn.innerText = vkbSymbols ? 'ABC' : '123';
+                        btn.onpointerdown = (e) => {
+                            e.preventDefault();
+                            vkbSymbols = !vkbSymbols;
+                            renderVirtualKeyboard();
+                        };
+                    } else if (key === 'SPACE') {
+                        btn.classList.add('space');
+                        btn.innerText = 'SPACE';
+                        btn.onpointerdown = (e) => sendVkbChar(' ', e);
+                    } else if (key === 'ENTER') {
+                        btn.classList.add('special');
+                        btn.innerText = '↵';
+                        btn.onpointerdown = (e) => sendVkbSpecial('ENTER', e);
+                    } else {
+                        const displayChar = (!vkbSymbols && vkbShift > 0) ? key.toUpperCase() : key;
+                        btn.innerText = displayChar;
+                        btn.onpointerdown = (e) => sendVkbChar(displayChar, e);
+                    }
+
+                    rowDiv.appendChild(btn);
+                });
+
+                grid.appendChild(rowDiv);
+            });
+        }
+
+        function toggleVkbMod(mod, e) {
+            if (e) e.preventDefault();
+            vkbMods[mod] = !vkbMods[mod];
+            const el = document.getElementById(`vkb-mod-${mod}`);
+            if (el) el.classList.toggle('active-mod', vkbMods[mod]);
+        }
+
+        function resetVkbMods() {
+            ['CTRL', 'ALT', 'GUI'].forEach(mod => {
+                vkbMods[mod] = false;
+                const el = document.getElementById(`vkb-mod-${mod}`);
+                if (el) el.classList.remove('active-mod');
+            });
+        }
+
+        function updateVkbIndicator(label) {
+            const el = document.getElementById('vkb-last-key');
+            if (el) el.innerText = `TX: ${label}`;
+        }
+
+        function sendVkbChar(ch, e) {
+            if (e) e.preventDefault();
+            if (!isConnected) return;
+
+            const activeMods = Object.keys(vkbMods).filter(m => vkbMods[m]);
+            const layout = document.getElementById('hid-layout') ? document.getElementById('hid-layout').value : 'it';
+
+            if (activeMods.length > 0) {
+                // Es: CTRL+C, GUI+R
+                const combo = [...activeMods, ch.toUpperCase()].join('+');
+                ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+                updateVkbIndicator(combo);
+                resetVkbMods();
+            } else {
+                // Invio carattere singolo in tempo reale
+                ws.send(JSON.stringify({ cmd: CMD.HID_KEY_TEXT, text: ch, layout }));
+                updateVkbIndicator(ch === ' ' ? 'SPACE' : ch);
+            }
+
+            // Se Shift era singolo (1), torna minuscolo dopo il carattere
+            if (vkbShift === 1) {
+                vkbShift = 0;
+                renderVirtualKeyboard();
+            }
+        }
+
+        function sendVkbSpecial(keyName, e) {
+            if (e) e.preventDefault();
+            if (!isConnected) return;
+
+            const activeMods = Object.keys(vkbMods).filter(m => vkbMods[m]);
+            const combo = activeMods.length > 0 ? [...activeMods, keyName].join('+') : keyName;
+
+            ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+            updateVkbIndicator(combo);
+            if (activeMods.length > 0) resetVkbMods();
+        }
+
+        // ==========================================
+        // FULLSCREEN KEYBOARD TOGGLE
+        // ==========================================
+        let isVkbFullscreen = false;
+
+        function setVkbFullscreenUI(active) {
+            const card = document.getElementById('vkb-card');
+            const btn = document.getElementById('btn-vkb-fs');
+            if (!card || !btn) return;
+            isVkbFullscreen = active;
+            card.classList.toggle('vkb-fullscreen', active);
+            btn.classList.toggle('active', active);
+            btn.innerText = active ? '✕ CHIUDI' : '⛶ FULLSCREEN';
+        }
+
+        function toggleVkbFullscreen() {
+            if (!isVkbFullscreen) {
+                setVkbFullscreenUI(true);
+                // Su Android Chrome nasconde anche la barra degli indirizzi (fallback CSS puro su iOS)
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } else {
+                setVkbFullscreenUI(false);
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isVkbFullscreen) {
+                setVkbFullscreenUI(false);
+            }
+        });
+
+        // ==========================================
+        // PC PHYSICAL KEYBOARD CAPTURE
+        // ==========================================
+        let pcKbCapture = false;
+
+        const PC_SPECIAL_KEYS = {
+            'Enter': 'ENTER',
+            'Backspace': 'BACKSPACE',
+            'Tab': 'TAB',
+            'Escape': 'ESC',
+            'Delete': 'DELETE',
+            'Insert': 'INSERT',
+            'Home': 'HOME',
+            'End': 'END',
+            'PageUp': 'PAGEUP',
+            'PageDown': 'PAGEDOWN',
+            'ArrowUp': 'UP',
+            'ArrowDown': 'DOWN',
+            'ArrowLeft': 'LEFT',
+            'ArrowRight': 'RIGHT',
+            'F1': 'F1', 'F2': 'F2', 'F3': 'F3', 'F4': 'F4',
+            'F5': 'F5', 'F6': 'F6', 'F7': 'F7', 'F8': 'F8',
+            'F9': 'F9', 'F10': 'F10', 'F11': 'F11', 'F12': 'F12'
+        };
+
+        function togglePcKeyboardCapture() {
+            pcKbCapture = !pcKbCapture;
+            const btn = document.getElementById('btn-pc-kb-toggle');
+            if (btn) {
+                btn.classList.toggle('active', pcKbCapture);
+                btn.innerText = pcKbCapture ? 'PC KB: ON' : 'PC KB: OFF';
+                btn.blur();
+            }
+            showToast(pcKbCapture ? 'Physical keyboard forwarding ACTIVE' : 'Physical keyboard forwarding OFF');
+        }
+
+        function initPcKeyboardListener() {
+            window.addEventListener('keydown', (e) => {
+                if (!pcKbCapture || !isConnected) return;
+
+                // Attivo solo quando la vista Live HID è aperta
+                const liveView = document.getElementById('view-live-hid');
+                if (!liveView || !liveView.classList.contains('active')) return;
+
+                // Non interferire se il focus è su un input/textarea/select
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                // Ignora la pressione singola dei soli modificatori
+                if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return;
+
+                e.preventDefault();
+
+                const layout = document.getElementById('hid-layout') ? document.getElementById('hid-layout').value : 'it';
+                const mods = [];
+                if (e.ctrlKey) mods.push('CTRL');
+                if (e.altKey) mods.push('ALT');
+                if (e.metaKey) mods.push('GUI');
+
+                const specialKey = PC_SPECIAL_KEYS[e.key];
+
+                if (mods.length > 0) {
+                    if (e.shiftKey) mods.push('SHIFT');
+                    const targetKey = specialKey || (e.key === ' ' ? 'SPACE' : e.key.toUpperCase());
+                    const combo = [...mods, targetKey].join('+');
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo }));
+                    updateVkbIndicator(combo);
+                } else if (specialKey) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_COMBO, combo: specialKey }));
+                    updateVkbIndicator(specialKey);
+                } else if (e.key.length === 1) {
+                    ws.send(JSON.stringify({ cmd: CMD.HID_KEY_TEXT, text: e.key, layout }));
+                    updateVkbIndicator(e.key === ' ' ? 'SPACE' : e.key);
+                }
+            });
+        }
+
+        // ==========================================
         // WHITELIST
         // ==========================================
         let fixedWhitelistData = [];
@@ -4034,6 +4787,9 @@
             populateChannels();
             populateReconChannels();
             populateDeauthChannels();
+            renderVirtualKeyboard();
+            initHidTouchpad();
+            initPcKeyboardListener();
             log("System UI Initialized.");
             // Ritardo di 800ms per permettere all'ESP32 di chiudere il socket HTTP
             // prima di dover gestire l'handshake del WebSocket.

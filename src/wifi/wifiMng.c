@@ -12,7 +12,7 @@
 #include "nvs_keys.h"
 #include "utils.h"
 
-#if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(SOC_USB_OTG_SUPPORTED)
     #include "esp_wifi_usb.h"
 #endif
 
@@ -471,7 +471,7 @@ esp_err_t wifi_set_channel_safe(uint8_t new_channel)
         ESP_LOGW(TAG, "Channel switch failed (%s) - Radio locked", esp_err_to_name(err));
     }
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_connected == true) {
         esp_wifi_usb_set_channel(new_channel);
     }
@@ -507,7 +507,7 @@ esp_err_t wifi_set_temporary_channel(uint8_t new_channel, uint32_t window)
         .done_cb = NULL
     };
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_connected == true) {
         esp_wifi_usb_set_channel(new_channel);
     }
@@ -551,7 +551,7 @@ esp_err_t wifi_switch_ap_channel_csa(uint8_t new_channel)
         return err;
     }
 
-    #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+    #if defined(SOC_USB_OTG_SUPPORTED)
     if(wifi_usb_connected == true) {
         esp_wifi_usb_set_channel(new_channel);
     }
