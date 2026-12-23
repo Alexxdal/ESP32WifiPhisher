@@ -104,7 +104,7 @@ The fastest way to get started: use the [Online Flasher](https://espwifiphisher.
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/Alexxdal/WifiPhisher.git
+   git clone https://github.com/Alexxdal/ESP32WifiPhisher.git
    cd WifiPhisher
    ```
 
