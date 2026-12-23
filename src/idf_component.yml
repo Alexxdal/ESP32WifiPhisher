@@ -1,2 +1,3 @@
 dependencies:
   espressif/mdns: "^1.2"
+  esp_tinyusb: "~3.0.1"
