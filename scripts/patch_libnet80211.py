@@ -38,12 +38,18 @@ def _find_objcopy(name: str, chip: str) -> str | None:
 
 def _is_weakened(nm_bin: str | None, lib_path: Path, bak_path: Path) -> bool:
     if nm_bin:
-        res = subprocess.run(
-            [nm_bin, str(lib_path)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            res = subprocess.run(
+                [nm_bin, str(lib_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as exc:
+            # Es. WinError 193: nm non è eseguibile qui.
+            # Ripiego sul backup .a.old invece di far fallire la build.
+            print(f"[patch_libnet80211] nm non utilizzabile ({exc}); uso il backup per il check.")
+            return bak_path.exists()
         if res.returncode == 0:
             return bool(re.search(rf"\bW\s+{SYMBOL}\b", res.stdout))
     return bak_path.exists()
@@ -75,13 +81,14 @@ def _patch_libnet80211():
         print(f"[patch_libnet80211] {chip}: {SYMBOL} già weak, skip.")
         return
 
-    if not bak_path.exists():
-        shutil.copy2(lib_path, bak_path)
-
     tmp_path = lib_path.with_suffix(".a.tmp")
     cmd = [objcopy_bin, f"--weaken-symbol={SYMBOL}", str(lib_path), str(tmp_path)]
     print(f"[patch_libnet80211] Patching {chip}: {' '.join(cmd)}")
     subprocess.check_call(cmd)
+    # Backup creato solo DOPO che objcopy è andato a buon fine:
+    # così .a.old esiste se e solo se la patch è riuscita.
+    if not bak_path.exists():
+        shutil.copy2(lib_path, bak_path)
     os.replace(tmp_path, lib_path)
     print(f"[patch_libnet80211] OK ({lib_path})")
 
