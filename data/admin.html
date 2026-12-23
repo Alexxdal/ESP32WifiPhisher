@@ -1468,7 +1468,7 @@
             <h2 data-i18n="badusb_title">BadUSB Payloads (DuckyScript)</h2>
             <div class="card">
                 <p style="font-size:0.85rem; color:#aaa; margin-top:0;">
-                    Execute DuckyScript keystroke injection payloads via USB-OTG (TinyUSB).
+                    Execute DuckyScript keystroke injection payloads via USB-OTG (TinyUSB) or manage scripts stored on ESP32 flash.
                 </p>
 
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px; margin-bottom:15px;">
@@ -1480,14 +1480,44 @@
                         </select>
                     </div>
                     <div>
-                        <label style="margin-top:0;">LOAD TEMPLATE</label>
+                        <label style="margin-top:0;">PAYLOAD PRESET / SAVED</label>
                         <select id="hid-template" onchange="loadHidTemplate(this.value)">
                             <option value="">-- Custom Script --</option>
-                            <option value="notepad">Windows: Notepad Test</option>
-                            <option value="cmd_info">Windows: CMD System Info</option>
-                            <option value="linux_term">Linux: Open Terminal</option>
+                            <optgroup label="Pranks &amp; Classics (Windows)">
+                                <option value="rickroll_win">Rickroll (YouTube Fullscreen)</option>
+                                <option value="fake_update">Fake Windows Update (F11)</option>
+                                <option value="ghost_voice">Ghost Voice (TTS Talker)</option>
+                                <option value="fake_popup">Fake System Error Popup</option>
+                                <option value="party_parrot">Party Parrot (CMD)</option>
+                                <option value="matrix_cmd">Matrix Terminal (CMD)</option>
+                                <option value="hacker_typer">Hacker Typer (Fullscreen)</option>
+                                <option value="notepad_ghost">Ghost Message (Notepad)</option>
+                            </optgroup>
+                            <optgroup label="Utility &amp; Cross-OS">
+                                <option value="cmd_info">Windows: CMD System Info</option>
+                                <option value="rickroll_mac">macOS: Rickroll</option>
+                                <option value="linux_parrot">Linux: Party Parrot</option>
+                                <option value="linux_term">Linux: System Info</option>
+                            </optgroup>
+                            <optgroup id="hid-saved-optgroup" label="Saved on ESP32 (SPIFFS)">
+                            </optgroup>
                         </select>
                     </div>
+                </div>
+
+                <!-- Barra Upload / Salvataggio su SPIFFS -->
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#121212; padding:10px; border:1px solid #333; border-radius:4px; margin-bottom:15px;">
+                    <input type="file" id="hid-file-input" accept=".txt,.ducky" style="display:none;" onchange="handleHidFileUpload(event)">
+                    <button type="button" class="secondary" onclick="document.getElementById('hid-file-input').click()" style="margin:0; padding:8px 12px; font-size:0.72rem;">
+                        UPLOAD FILE
+                    </button>
+                    <input type="text" id="hid-script-name" placeholder="script_name.txt" maxlength="20" style="flex:1; min-width:140px; padding:8px 10px; font-size:0.8rem;">
+                    <button type="button" onclick="saveHidScriptToEsp()" style="margin:0; padding:8px 12px; font-size:0.72rem;">
+                        SAVE TO ESP32
+                    </button>
+                    <button type="button" class="danger" onclick="deleteSelectedHidScript()" id="btn-hid-del" style="margin:0; padding:8px 12px; font-size:0.72rem; display:none;">
+                        DELETE
+                    </button>
                 </div>
 
                 <label>DUCKYSCRIPT EDITOR</label>
@@ -1910,6 +1940,10 @@
             HID_KEY_COMBO: 40,
             HID_MOUSE_MOVE: 41,
             HID_MOUSE_CLICK: 42,
+            HID_LIST_SCRIPTS: 43,
+            HID_GET_SCRIPT: 44,
+            HID_SAVE_SCRIPT: 45,
+            HID_DELETE_SCRIPT: 46,
         };
 
         // Stato globale
@@ -2055,6 +2089,7 @@
                 if (viewId === 'view-passwords') fetchPasswords();
                 if (viewId === 'view-deauth') updateDeauthUI();
                 if (viewId === 'view-whitelist' || viewId === 'view-deauth') fetchWhitelist();
+                if (viewId === 'view-badusb') fetchSavedHidScripts();
                 
                 // Se è Recon, aggiorna i dati ma non bloccare l'interfaccia
                 if (viewId === 'view-recon') {
@@ -4178,14 +4213,128 @@
         // USB / HID (BADUSB & LIVE CONTROL)
         // ==========================================
         const HID_TEMPLATES = {
-            notepad: `REM Open Notepad and type test\nDELAY 1000\nGUI r\nDELAY 400\nSTRING notepad.exe\nENTER\nDELAY 800\nSTRING Hello from ESP32 BadUSB!\nENTER`,
-            cmd_info: `REM Open CMD and check basic info\nDELAY 1000\nGUI r\nDELAY 400\nSTRING cmd\nENTER\nDELAY 800\nSTRING whoami && ipconfig\nENTER`,
-            linux_term: `REM Open Linux terminal\nDELAY 1000\nCTRL ALT t\nDELAY 800\nSTRING uname -a\nENTER`
+            rickroll_win: `REM Classic Rickroll (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://www.youtube.com/watch?v=dQw4w9WgXcQ\nENTER\nDELAY 3500\nSTRING f`,
+            fake_update: `REM Fake Windows 10/11 Update Screen (ESC/F11/Alt+F4 to exit)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://fakeupdate.net/win10ue/\nENTER\nDELAY 2500\nF11`,
+            ghost_voice: `REM Ghost Voice TTS Prank (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING powershell -w hidden -c "(New-Object -ComObject SAPI.SpVoice).Speak('Attenzione! Il tuo computer ora e controllato dal tuo E S P 32. Non toccare nulla!')"\nENTER`,
+            fake_popup: `REM Native Windows Warning Popup\nDELAY 1000\nGUI r\nDELAY 500\nSTRING powershell -w hidden -c "(New-Object -ComObject WScript.Shell).Popup('Errore critico: livello di caffeina troppo basso! Fare pausa immediatamente.',0,'Avviso di Sistema',48)"\nENTER`,
+            party_parrot: `REM Rainbow Party Parrot in Terminal (Windows 10/11)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd /c title PARTY TIME && curl parrot.live\nENTER`,
+            matrix_cmd: `REM Movie Hacker Matrix Effect (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd /k color 0a && title MAINFRAME ACCESS && dir /s C:\\Windows\\System32\nENTER\nDELAY 500\nF11`,
+            hacker_typer: `REM Hacker Typer Fullscreen\nDELAY 1000\nGUI r\nDELAY 500\nSTRING https://hackertyper.net/\nENTER\nDELAY 2500\nF11`,
+            notepad_ghost: `REM Ghost typing on Notepad (Windows)\nDELAY 1000\nGUI r\nDELAY 500\nSTRING notepad.exe\nENTER\nDELAY 900\nSTRING Ciao...\nENTER\nDELAY 700\nSTRING Non aver paura, sono solo la tua tastiera!\nENTER\nDELAY 700\nSTRING Ricordati di bloccare sempre il PC quando ti allontani ;)\nENTER`,
+            cmd_info: `REM Open CMD and check basic info\nDELAY 1000\nGUI r\nDELAY 500\nSTRING cmd\nENTER\nDELAY 800\nSTRING whoami && ipconfig\nENTER`,
+            rickroll_mac: `REM Classic Rickroll (macOS)\nDELAY 1000\nGUI SPACE\nDELAY 500\nSTRING terminal\nENTER\nDELAY 900\nSTRING open https://www.youtube.com/watch?v=dQw4w9WgXcQ\nENTER`,
+            linux_parrot: `REM Party Parrot (Linux)\nDELAY 1000\nCTRL ALT t\nDELAY 900\nSTRING curl parrot.live\nENTER`,
+            linux_term: `REM Open Linux terminal\nDELAY 1000\nCTRL ALT t\nDELAY 900\nSTRING uname -a && id\nENTER`
         };
 
-        function loadHidTemplate(key) {
-            if (HID_TEMPLATES[key]) {
-                document.getElementById('badusb-script').value = HID_TEMPLATES[key];
+        async function loadHidTemplate(key) {
+            const delBtn = document.getElementById('btn-hid-del');
+            const nameInput = document.getElementById('hid-script-name');
+
+            if (key.startsWith('spiffs:')) {
+                const filename = key.slice(7);
+                if (delBtn) delBtn.style.display = 'inline-block';
+                if (nameInput) nameInput.value = filename;
+                try {
+                    const res = await sendCommand(CMD.HID_GET_SCRIPT, { name: filename });
+                    document.getElementById('badusb-script').value = res.content || '';
+                } catch (e) {
+                    log("Error loading script: " + e, "error");
+                    showToast("Failed to load script");
+                }
+            } else {
+                if (delBtn) delBtn.style.display = 'none';
+                if (HID_TEMPLATES[key]) {
+                    document.getElementById('badusb-script').value = HID_TEMPLATES[key];
+                    if (nameInput) nameInput.value = '';
+                }
+            }
+        }
+
+        function handleHidFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.size > 3500) {
+                showToast("File too large (max 3.5 KB for WS frame)");
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('badusb-script').value = e.target.result;
+                const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 20);
+                document.getElementById('hid-script-name').value = cleanName;
+                document.getElementById('hid-template').value = '';
+                document.getElementById('btn-hid-del').style.display = 'none';
+                showToast(`Loaded "${file.name}" into editor`);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        async function fetchSavedHidScripts() {
+            const group = document.getElementById('hid-saved-optgroup');
+            if (!group || !isConnected) return;
+            try {
+                const res = await sendCommand(CMD.HID_LIST_SCRIPTS);
+                const files = Array.isArray(res.files) ? res.files : [];
+                group.innerHTML = '';
+                files.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = 'spiffs:' + name;
+                    opt.innerText = name;
+                    group.appendChild(opt);
+                });
+            } catch (e) {
+                console.warn("HID list scripts error:", e);
+            }
+        }
+
+        async function saveHidScriptToEsp() {
+            let name = document.getElementById('hid-script-name').value.trim();
+            const script = document.getElementById('badusb-script').value;
+            if (!name) { showToast("Enter a filename (e.g. prank.txt)"); return; }
+            if (!script.trim()) { showToast("Script is empty!"); return; }
+            if (script.length > 3500) { showToast("Script too large (max 3.5 KB)"); return; }
+
+            name = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 20);
+            if (!name.endsWith('.txt') && !name.endsWith('.ducky')) {
+                name = name.slice(0, 16) + '.txt';
+            }
+
+            try {
+                const res = await sendCommand(CMD.HID_SAVE_SCRIPT, { name, script });
+                if (res.status === 'ok') {
+                    showToast(`Saved "${name}" to ESP32!`);
+                    await fetchSavedHidScripts();
+                    document.getElementById('hid-template').value = 'spiffs:' + name;
+                    document.getElementById('btn-hid-del').style.display = 'inline-block';
+                }
+            } catch (e) {
+                log("Save script error: " + e, "error");
+                showToast("Error saving script");
+            }
+        }
+
+        async function deleteSelectedHidScript() {
+            const sel = document.getElementById('hid-template').value;
+            if (!sel.startsWith('spiffs:')) return;
+            const name = sel.slice(7);
+            if (!confirm(`Delete "${name}" from ESP32?`)) return;
+
+            try {
+                const res = await sendCommand(CMD.HID_DELETE_SCRIPT, { name });
+                if (res.status === 'ok') {
+                    showToast(`Deleted "${name}"`);
+                    document.getElementById('badusb-script').value = '';
+                    document.getElementById('hid-script-name').value = '';
+                    document.getElementById('hid-template').value = '';
+                    document.getElementById('btn-hid-del').style.display = 'none';
+                    await fetchSavedHidScripts();
+                }
+            } catch (e) {
+                log("Delete script error: " + e, "error");
+                showToast("Error deleting script");
             }
         }
 

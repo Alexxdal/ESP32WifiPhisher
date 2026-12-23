@@ -3,6 +3,7 @@
 #include <esp_log.h>
 #include <cJSON.h>
 #include <stdarg.h>
+#include <dirent.h>
 #include "mbedtls/base64.h"
 #include "utils.h"
 #include "config.h"
@@ -27,7 +28,7 @@
 #include "hid.h"
 #include <libwifi.h>
 
-
+#define HID_SPIFFS_DIR "badusb/"
 static const char *TAG = "SERVER_API";
 
 typedef struct {
@@ -2212,6 +2213,187 @@ static esp_err_t api_hid_mouse_click(ws_frame_req_t *req)
 }
 
 
+static bool hid_build_safe_path(const char *raw_name, char *out_path, size_t out_sz)
+{
+    if (!raw_name || raw_name[0] == '\0') return false;
+    char safe[21] = {0};
+    size_t j = 0;
+    for (size_t i = 0; raw_name[i] != '\0' && j < sizeof(safe) - 1; i++) {
+        unsigned char c = (unsigned char)raw_name[i];
+        if (isalnum(c) || c == '.' || c == '_' || c == '-') {
+            safe[j++] = (char)c;
+        }
+    }
+    if (j == 0 || strstr(safe, "..") != NULL) return false;
+    snprintf(out_path, out_sz, "/spiffs/%s%s", HID_SPIFFS_DIR, safe);
+    return true;
+}
+
+
+static esp_err_t api_hid_list_scripts(ws_frame_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_FAIL;
+
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "hid_scripts");
+    cJSON_AddStringToObject(root, "status", "ok");
+    cJSON *arr = cJSON_AddArrayToObject(root, "files");
+
+    DIR *dir = opendir("/spiffs");
+    if (dir) {
+        struct dirent *ent;
+        size_t dir_len = strlen(HID_SPIFFS_DIR);
+        while ((ent = readdir(dir)) != NULL) {
+            const char *fname = ent->d_name;
+            if (fname[0] == '/') fname++;
+            if (strncmp(fname, HID_SPIFFS_DIR, dir_len) == 0 && fname[dir_len] != '\0') {
+                cJSON_AddItemToArray(arr, cJSON_CreateString(fname + dir_len));
+            }
+        }
+        closedir(dir);
+    }
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd, .fd = req->fd,
+        .payload = json_response, .len = strlen(json_response),
+        .need_free = true
+    };
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_get_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name = cJSON_GetObjectItemCaseSensitive(json, "name");
+    char path[48];
+    if (!cJSON_IsString(j_name) || !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid filename");
+        return ESP_FAIL;
+    }
+    cJSON_Delete(json);
+
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        api_send_status_frame(req, "error", "Script not found");
+        return ESP_FAIL;
+    }
+
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    char *buf = calloc(1, (len > 0 ? len : 0) + 1);
+    if (!buf) {
+        fclose(f);
+        return ESP_ERR_NO_MEM;
+    }
+    if (len > 0) fread(buf, 1, len, f);
+    fclose(f);
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddNumberToObject(root, "req_id", req->req_id);
+    cJSON_AddStringToObject(root, "type", "hid_script_content");
+    cJSON_AddStringToObject(root, "status", "ok");
+    cJSON_AddStringToObject(root, "content", buf);
+    free(buf);
+
+    char *json_response = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_response) return ESP_FAIL;
+
+    ws_frame_req_t cmd = {
+        .hd = req->hd, .fd = req->fd,
+        .payload = json_response, .len = strlen(json_response),
+        .need_free = true
+    };
+    if (ws_send_command_to_queue(&cmd) != ESP_OK) {
+        cJSON_free(json_response);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_save_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name   = cJSON_GetObjectItemCaseSensitive(json, "name");
+    cJSON *j_script = cJSON_GetObjectItemCaseSensitive(json, "script");
+    char path[48];
+
+    if (!cJSON_IsString(j_name) || !cJSON_IsString(j_script) ||
+        !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid name or script");
+        return ESP_FAIL;
+    }
+
+    FILE *f = fopen(path, "w");
+    if (!f) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Failed to write SPIFFS");
+        return ESP_FAIL;
+    }
+
+    fwrite(j_script->valuestring, 1, strlen(j_script->valuestring), f);
+    fclose(f);
+    cJSON_Delete(json);
+
+    ESP_LOGI(TAG, "Saved DuckyScript: %s", path);
+    api_send_status_frame(req, "ok", "Script saved");
+    return ESP_OK;
+}
+
+
+static esp_err_t api_hid_delete_script(ws_frame_req_t *req)
+{
+    cJSON *json = cJSON_Parse(req->payload);
+    if (!json) {
+        api_send_status_frame(req, "error", "Invalid JSON");
+        return ESP_FAIL;
+    }
+
+    cJSON *j_name = cJSON_GetObjectItemCaseSensitive(json, "name");
+    char path[48];
+    if (!cJSON_IsString(j_name) || !hid_build_safe_path(j_name->valuestring, path, sizeof(path))) {
+        cJSON_Delete(json);
+        api_send_status_frame(req, "error", "Invalid filename");
+        return ESP_FAIL;
+    }
+    cJSON_Delete(json);
+
+    if (remove(path) != 0) {
+        api_send_status_frame(req, "error", "Failed to delete script");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Deleted DuckyScript: %s", path);
+    api_send_status_frame(req, "ok", "Script deleted");
+    return ESP_OK;
+}
+
+
 static const api_cmd_t api_cmd_list[] = {
     { API_GET_STATUS, api_get_status },
     { API_SET_AP_SETTINGS, api_admin_set_ap_settings },
@@ -2255,7 +2437,11 @@ static const api_cmd_t api_cmd_list[] = {
     { API_HID_KEY_TEXT,    api_hid_key_text },
     { API_HID_KEY_COMBO,   api_hid_key_combo },
     { API_HID_MOUSE_MOVE,  api_hid_mouse_move },
-    { API_HID_MOUSE_CLICK, api_hid_mouse_click }
+    { API_HID_MOUSE_CLICK, api_hid_mouse_click },
+    { API_HID_LIST_SCRIPTS,  api_hid_list_scripts },
+    { API_HID_GET_SCRIPT,    api_hid_get_script },
+    { API_HID_SAVE_SCRIPT,   api_hid_save_script },
+    { API_HID_DELETE_SCRIPT, api_hid_delete_script }
 };
 
 
